@@ -18,23 +18,36 @@ func TestModuleDefault(t *testing.T) {
 	}
 }
 
+// envOf возвращает getenv для run/parseOptions по карте переменных окружения.
+func envOf(env map[string]string) func(string) string {
+	return func(name string) string { return env[name] }
+}
+
 func TestParseOptions(t *testing.T) {
 	tests := []struct {
 		name    string
 		args    []string
-		env     string
+		env     map[string]string
 		want    options
 		wantErr error
 		usage   bool // usage напечатан в stderr
 	}{
-		{name: "env module", args: []string{"-subtree", "/project/queued-mover/"}, env: "/x/TREE.cdb",
+		{name: "env module", args: []string{"-subtree", "/project/queued-mover/"}, env: map[string]string{EnvModule: "/x/TREE.cdb"},
 			want: options{module: "/x/TREE.cdb", subtree: "/project/queued-mover"}},
 		{name: "default module", args: []string{"-subtree", "/p"}, want: options{module: DefaultModule, subtree: "/p"}},
-		{name: "flag wins over env", args: []string{"-module", "./local.cdb", "-subtree", "/p"}, env: "/x/TREE.cdb",
+		{name: "flag wins over env", args: []string{"-module", "./local.cdb", "-subtree", "/p"}, env: map[string]string{EnvModule: "/x/TREE.cdb"},
 			want: options{module: "./local.cdb", subtree: "/p"}},
+		{name: "env subtree", args: nil, env: map[string]string{EnvSubtree: "/project/queued-mover/"},
+			want: options{module: DefaultModule, subtree: "/project/queued-mover"}},
+		{name: "subtree flag wins over env", args: []string{"-subtree", "/p"}, env: map[string]string{EnvSubtree: "/env"},
+			want: options{module: DefaultModule, subtree: "/p"}},
+		{name: "both env", args: nil, env: map[string]string{EnvModule: "/x/TREE.cdb", EnvSubtree: "/p"},
+			want: options{module: "/x/TREE.cdb", subtree: "/p"}},
 		{name: "no subtree", args: nil, wantErr: errSubtreeRequired, usage: true},
 		{name: "empty subtree", args: []string{"-subtree", ""}, wantErr: errSubtreeRequired, usage: true},
+		{name: "empty env subtree", args: nil, env: map[string]string{EnvSubtree: ""}, wantErr: errSubtreeRequired, usage: true},
 		{name: "relative subtree", args: []string{"-subtree", "p"}, wantErr: errSubtreeRelative, usage: true},
+		{name: "relative env subtree", args: nil, env: map[string]string{EnvSubtree: "p"}, wantErr: errSubtreeRelative, usage: true},
 		{name: "empty module", args: []string{"-module", "", "-subtree", "/p"}, wantErr: errModuleEmpty, usage: true},
 		{name: "extra args", args: []string{"-subtree", "/p", "extra"}, wantErr: errExtraArgs, usage: true},
 		{name: "help", args: []string{"-h"}, wantErr: flag.ErrHelp, usage: true},
@@ -45,7 +58,7 @@ func TestParseOptions(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			var stderr bytes.Buffer
 
-			got, err := parseOptions(tt.args, tt.env, &stderr)
+			got, err := parseOptions(tt.args, envOf(tt.env), &stderr)
 
 			switch tt.wantErr {
 			case errUnknownFlag:
@@ -75,7 +88,7 @@ var errUnknownFlag = errors.New("unknown flag")
 func TestRunUsageError(t *testing.T) {
 	var stderr bytes.Buffer
 
-	if code := run(nil, "", &stderr); code != exitUsage {
+	if code := run(nil, envOf(nil), &stderr); code != exitUsage {
 		t.Errorf("run() without -subtree: exit code %d, want %d", code, exitUsage)
 	}
 
@@ -83,7 +96,7 @@ func TestRunUsageError(t *testing.T) {
 		t.Errorf("run() without -subtree: stderr %q does not mention %q", stderr.String(), errSubtreeRequired)
 	}
 
-	if code := run([]string{"-h"}, "", &stderr); code != exitOK {
+	if code := run([]string{"-h"}, envOf(nil), &stderr); code != exitOK {
 		t.Errorf("run(-h): exit code %d, want %d", code, exitOK)
 	}
 }

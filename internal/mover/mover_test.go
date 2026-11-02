@@ -171,6 +171,83 @@ func TestRunServiceReload(t *testing.T) {
 	}
 }
 
+// Сервис: пока enabled != 1, A не опрашивается; включение в onlineconf (уведомление подписки)
+// запускает воркеры, выключение - останавливает их.
+func TestRunEnabledSwitch(t *testing.T) {
+	m := newTestMover(t, map[string]string{ConfQueueIDs: "1", ConfEnabled: "0"})
+	polled := make(chan struct{}, 1)
+
+	m.src.EXPECT().GetActive(gomock.Any(), uint16(1), DefaultFetchBatchSize).DoAndReturn(func(context.Context, uint16, int) (queuedproto.ItemList, error) {
+		select {
+		case polled <- struct{}{}:
+		default:
+		}
+
+		return itemList(), nil
+	}).AnyTimes()
+
+	ctx, cancel := context.WithTimeout(context.Background(), testTimeout)
+	defer cancel()
+
+	done := make(chan error, 1)
+
+	go func() { done <- m.Run(ctx) }()
+
+	select {
+	case <-polled:
+		t.Fatal("source polled while moving is disabled")
+	case <-time.After(20 * time.Millisecond):
+	}
+
+	m.conf.set(ConfEnabled, "1")
+
+	select {
+	case <-polled:
+	case <-ctx.Done():
+		t.Fatal("source was not polled after enabling")
+	}
+
+	m.conf.set(ConfEnabled, "0")
+
+	// воркер остановлен, когда опросы прекратились: poll_delay теста - 1 мс, тишина - заведомо дольше
+	const quiet = 200 * time.Millisecond
+
+	timer := time.NewTimer(quiet)
+	defer timer.Stop()
+
+	for stopped := false; !stopped; {
+		select {
+		case <-polled:
+			timer.Reset(quiet)
+		case <-timer.C:
+			stopped = true
+		case <-ctx.Done():
+			t.Fatal("source is still polled after disabling")
+		}
+	}
+
+	cancel()
+
+	if err := <-done; err != nil {
+		t.Errorf("Run: %v, want nil", err)
+	}
+}
+
+// checkWorkers проверяет набор очередей супервизора и число активных воркеров каждой.
+func (m testMover) checkWorkers(t *testing.T, want map[uint16]int) {
+	t.Helper()
+
+	if len(m.queues) != len(want) {
+		t.Errorf("queues = %v, want %v", m.queueIDs(), want)
+	}
+
+	for id, workers := range want {
+		if qs := m.queues[id]; qs == nil || len(qs.active) != workers {
+			t.Errorf("queue %d: %d active workers, want %d", id, activeWorkers(qs), workers)
+		}
+	}
+}
+
 // apply/resize: число воркеров подгоняется под конфиг, исчезнувшие очереди останавливаются.
 func TestApplyResize(t *testing.T) {
 	m := newTestMover(t, map[string]string{ConfQueueIDs: "1,2", ConfWorkers: "2"})
@@ -178,39 +255,66 @@ func TestApplyResize(t *testing.T) {
 
 	m.src.EXPECT().GetActive(gomock.Any(), gomock.Any(), DefaultFetchBatchSize).Return(itemList(), nil).AnyTimes()
 
-	check := func(want map[uint16]int) {
-		t.Helper()
-
-		if len(m.queues) != len(want) {
-			t.Errorf("queues = %v, want %v", m.queueIDs(), want)
-		}
-
-		for id, workers := range want {
-			if qs := m.queues[id]; qs == nil || len(qs.active) != workers {
-				t.Errorf("queue %d: %d active workers, want %d", id, activeWorkers(qs), workers)
-			}
-		}
-	}
-
 	m.apply(ctx)
-	check(map[uint16]int{1: 2, 2: 2})
+	m.checkWorkers(t, map[uint16]int{1: 2, 2: 2})
 
 	m.conf.set(ConfWorkers, "1")
 	m.apply(ctx)
-	check(map[uint16]int{1: 1, 2: 1})
+	m.checkWorkers(t, map[uint16]int{1: 1, 2: 1})
 
 	m.conf.set(ConfQueueIDs, "2,3")
 	m.conf.set(ConfWorkers, "3")
 	m.apply(ctx)
-	check(map[uint16]int{2: 3, 3: 3})
+	m.checkWorkers(t, map[uint16]int{2: 3, 3: 3})
 
 	m.conf.set(ConfQueueIDs, "x")
 	m.apply(ctx) // ошибка в queue_ids - прежний набор очередей продолжает работать
-	check(map[uint16]int{2: 3, 3: 3})
+	m.checkWorkers(t, map[uint16]int{2: 3, 3: 3})
 
 	m.conf.set(ConfQueueIDs, "")
 	m.apply(ctx)
-	check(map[uint16]int{})
+	m.checkWorkers(t, map[uint16]int{})
+
+	if err := m.finish(); err != nil {
+		t.Errorf("finish: %v", err)
+	}
+}
+
+// apply/enabled: без enabled = 1 очереди заводятся без воркеров; включение запускает воркеры,
+// выключение останавливает их, сохраняя очереди и счётчики.
+func TestApplyEnabled(t *testing.T) {
+	m := newTestMover(t, map[string]string{ConfQueueIDs: "1,2", ConfWorkers: "2", ConfEnabled: ""})
+	ctx := advslog.NewContext(context.Background(), m.logger)
+
+	m.src.EXPECT().GetActive(gomock.Any(), gomock.Any(), DefaultFetchBatchSize).Return(itemList(), nil).AnyTimes()
+	m.src.EXPECT().QueueStat(gomock.Any(), gomock.Any()).Return(zeroStats(), nil).AnyTimes()
+
+	m.apply(ctx)
+	m.checkWorkers(t, map[uint16]int{1: 0, 2: 0})
+
+	if !m.disabled {
+		t.Error("apply: moving is not disabled without enabled = 1")
+	}
+
+	counters := m.queues[1].counters
+
+	m.conf.set(ConfEnabled, "1")
+	m.apply(ctx)
+	m.checkWorkers(t, map[uint16]int{1: 2, 2: 2})
+
+	if m.disabled {
+		t.Error("apply: moving is still disabled with enabled = 1")
+	}
+
+	m.conf.set(ConfEnabled, "0")
+	m.apply(ctx)
+	m.checkWorkers(t, map[uint16]int{1: 0, 2: 0})
+
+	if m.queues[1].counters != counters {
+		t.Error("apply: queue state was recreated on disabling")
+	}
+
+	m.logProgress(ctx) // напоминание о выключенном переносе + строки прогресса
 
 	if err := m.finish(); err != nil {
 		t.Errorf("finish: %v", err)

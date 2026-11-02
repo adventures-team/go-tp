@@ -119,8 +119,8 @@ func TestSettingsDefaults(t *testing.T) {
 		t.Errorf("queueIDs() = %v, %v; want empty list", ids, err)
 	}
 
-	if s.oneShot() || s.preserveIDs() {
-		t.Errorf("oneShot() = %v, preserveIDs() = %v; want false", s.oneShot(), s.preserveIDs())
+	if s.enabled() || s.oneShot() || s.preserveIDs() {
+		t.Errorf("enabled() = %v, oneShot() = %v, preserveIDs() = %v; want false", s.enabled(), s.oneShot(), s.preserveIDs())
 	}
 
 	checks := []struct {
@@ -147,6 +147,7 @@ func TestSettingsDefaults(t *testing.T) {
 func TestSettingsValues(t *testing.T) {
 	ctx := testCtx(t)
 	s := newSettings(newFakeConf(map[string]string{
+		ConfEnabled:        "1",
 		ConfQueueIDs:       "1122, 1123",
 		ConfOneShot:        "1",
 		ConfPreserveIDs:    "yes",
@@ -172,8 +173,8 @@ func TestSettingsValues(t *testing.T) {
 		t.Errorf("queueIDs mismatch (-want +got):\n%s", diff)
 	}
 
-	if !s.oneShot() || !s.preserveIDs() {
-		t.Errorf("oneShot() = %v, preserveIDs() = %v; want true", s.oneShot(), s.preserveIDs())
+	if !s.enabled() || !s.oneShot() || !s.preserveIDs() {
+		t.Errorf("enabled() = %v, oneShot() = %v, preserveIDs() = %v; want true", s.enabled(), s.oneShot(), s.preserveIDs())
 	}
 
 	checks := []struct {

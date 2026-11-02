@@ -7,11 +7,13 @@ docs/README.md.
 # Запуск
 
 	queued-mover -subtree /project/queued-mover [-module <name|path>]
+	QUEUED_MOVER_SUBTREE=/project/queued-mover queued-mover
 
 Ключи командной строки:
 
-  - -subtree - обязательный: поддерево onlineconf с настройками утилиты; без него - usage и
-    код выхода 2.
+  - -subtree - поддерево onlineconf с настройками утилиты (абсолютный путь). По умолчанию -
+    переменная окружения QUEUED_MOVER_SUBTREE; если не заданы ни ключ, ни переменная -
+    usage и код выхода 2.
   - -module - модуль onlineconf: имя в /usr/local/etc/onlineconf или путь к cdb-файлу
     (значение со слешем). По умолчанию - переменная окружения CDB_CONFIG_FILE, если она
     не задана или пуста - TREE.
@@ -26,6 +28,7 @@ docs/README.md.
 
 	$Root/src/queueds/multi   = queued-old-1:20000,queued-old-2:20000
 	$Root/dst/queueds/multi   = queued-new-1:20000,queued-new-2:20000
+	$Root/enabled             = 0           # 1 - переносить события; иначе ждать включения (см. ниже)
 	$Root/queue_ids           = 1122,1123   # очереди для переноса, формат /tp/go/queue_ids (обязателен)
 	$Root/one_shot            = 0           # 1 - выйти, когда во всех очередях A не осталось событий
 	$Root/preserve_ids        = 0           # 1 - сохранять ID событий (см. ниже)
@@ -41,13 +44,21 @@ docs/README.md.
 
 # Режимы
 
+Перенос включается параметром enabled = 1; по умолчанию (параметра нет, 0 или пустое
+значение) утилита соединяется с кластерами, но события не трогает: пишет в лог (уровень
+info), что перенос выключен, и ждёт. Параметр перечитывается по подписке onlineconf на
+поддерево утилиты, поэтому перенос включается и выключается без перезапуска: при
+выключении воркеры останавливаются после текущей итерации (каждое выбранное событие
+удаляется из A или откладывается в A), при включении - запускаются снова.
+
 По умолчанию утилита работает как сервис: переносит события по мере их появления и
-активации в A, пока не получит SIGTERM/SIGINT (текущие итерации доводятся до конца:
-каждое выбранное событие удаляется из A или откладывается в A). SIGHUP перечитывает
-queue_ids, workers и log_level; изменения остальных параметров действуют и так.
+активации в A, пока не получит SIGTERM/SIGINT (текущие итерации доводятся до конца, как
+при выключении). SIGHUP перечитывает enabled, queue_ids, workers и log_level - на случай,
+если подписка onlineconf не работает; изменения остальных параметров действуют и так.
 
 С one_shot = 1 утилита выходит, когда во всех очередях из queue_ids по статистике A не
-осталось событий - ни активных, ни отложенных, ни заблокированных. Отложенные события
+осталось событий - ни активных, ни отложенных, ни заблокированных (пока перенос выключен,
+утилита ждёт включения и не выходит). Отложенные события
 переносятся по мере их активации (queued отдаёт клиенту только активные события), поэтому
 утилита ждёт их; события, заблокированные другими клиентами или оставшиеся
 заблокированными после аварийного завершения, переносятся после снятия блокировки по
@@ -112,6 +123,9 @@ const (
 	// EnvModule - переменная окружения с модулем onlineconf: значение -module по умолчанию.
 	EnvModule = "CDB_CONFIG_FILE"
 
+	// EnvSubtree - переменная окружения с поддеревом настроек: значение -subtree по умолчанию.
+	EnvSubtree = "QUEUED_MOVER_SUBTREE"
+
 	// DefaultModule - модуль onlineconf, если не заданы ни -module, ни EnvModule.
 	DefaultModule = "TREE"
 
@@ -127,7 +141,7 @@ const (
 
 // Ошибки командной строки.
 var (
-	errSubtreeRequired = errors.New("-subtree is mandatory")
+	errSubtreeRequired = errors.New("-subtree or $" + EnvSubtree + " is mandatory")
 	errSubtreeRelative = errors.New("-subtree must start with /")
 	errModuleEmpty     = errors.New("-module must not be empty")
 	errExtraArgs       = errors.New("unexpected arguments")
@@ -140,12 +154,13 @@ type options struct {
 }
 
 func main() {
-	os.Exit(run(os.Args[1:], os.Getenv(EnvModule), os.Stderr))
+	os.Exit(run(os.Args[1:], os.Getenv, os.Stderr))
 }
 
-// run выполняет утилиту и возвращает код выхода. envModule - значение CDB_CONFIG_FILE.
-func run(args []string, envModule string, stderr io.Writer) int {
-	opt, err := parseOptions(args, envModule, stderr)
+// run выполняет утилиту и возвращает код выхода. getenv читает переменные окружения
+// (значения ключей по умолчанию: EnvModule, EnvSubtree).
+func run(args []string, getenv func(string) string, stderr io.Writer) int {
+	opt, err := parseOptions(args, getenv, stderr)
 	if err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return exitOK
@@ -215,15 +230,17 @@ func run(args []string, envModule string, stderr io.Writer) int {
 	}
 }
 
-// parseOptions разбирает командную строку; usage печатается в stderr.
-func parseOptions(args []string, envModule string, stderr io.Writer) (options, error) {
+// parseOptions разбирает командную строку; usage печатается в stderr. Значения по умолчанию
+// берутся из переменных окружения через getenv.
+func parseOptions(args []string, getenv func(string) string, stderr io.Writer) (options, error) {
 	var opt options
 
 	fs := flag.NewFlagSet("queued-mover", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	fs.StringVar(&opt.module, "module", moduleDefault(envModule),
+	fs.StringVar(&opt.module, "module", moduleDefault(getenv(EnvModule)),
 		"onlineconf module: a name in /usr/local/etc/onlineconf or a path to a cdb file (default: $"+EnvModule+", else "+DefaultModule+")")
-	fs.StringVar(&opt.subtree, "subtree", "", "onlineconf subtree with the tool settings, e.g. /project/queued-mover (mandatory)")
+	fs.StringVar(&opt.subtree, "subtree", getenv(EnvSubtree),
+		"onlineconf subtree with the tool settings, e.g. /project/queued-mover (default: $"+EnvSubtree+"; mandatory)")
 
 	if err := fs.Parse(args); err != nil {
 		return opt, err

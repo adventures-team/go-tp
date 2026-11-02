@@ -26,7 +26,8 @@ tp:
               level: error
 # queued-mover (cmd/queued-mover): кластер A - queued_shard0/1, кластер B - queued_dst0/1
 # (см. dev-env/docker-compose.yaml). Поддерево - основа конфигов test/mover_integration_test.go
-# (тесты переопределяют отдельные параметры). Очередь 65526 - см. test/const_test.go.
+# (тесты переопределяют отдельные параметры и добавляют child lists, нужные подписке на
+# поддерево). Очередь 65526 - см. test/const_test.go.
 queued-mover:
   src:
     queueds:
@@ -34,6 +35,7 @@ queued-mover:
   dst:
     queueds:
       multi: queued_dst0:20000,queued_dst1:20000
+  enabled: 1
   queue_ids: 65526
   one_shot: 1
   fetch_batch_size: 5

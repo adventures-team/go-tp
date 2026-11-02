@@ -17,21 +17,25 @@ var ErrInterrupted = errors.New("interrupted before all queues were drained")
 // attrQueueID - атрибут лога с номером очереди (как в tp).
 const attrQueueID = "queue_id"
 
-// Mover - супервизор переноса: держит набор очередей из
-// queue_ids с их воркерами, перечитывает настройки, пишет строку прогресса и в режиме
-// one-shot решает, когда очереди опустошены.
+// msgDisabled - сообщение в лог, пока перенос выключен.
+const msgDisabled = "moving is disabled, waiting for enabled = 1"
+
+// Mover - супервизор переноса: держит набор очередей из queue_ids с их воркерами,
+// перечитывает настройки (в том числе выключатель enabled), пишет строку прогресса и в
+// режиме one-shot решает, когда очереди опустошены.
 type Mover struct {
 	conf     *settings
 	src, dst Client
 	logger   *slog.Logger
 
-	reload chan struct{}   // [Mover.Reload]: перечитать queue_ids/workers/log_level
+	reload chan struct{}   // [Mover.Reload]: перечитать enabled/queue_ids/workers/log_level
 	exits  chan workerExit // воркеры сообщают о выходе
 
 	// состояние ниже меняется только из горутины [Mover.Run]
-	queues map[uint16]*queueState
-	wg     sync.WaitGroup // все горутины воркеров
-	lastID int            // номер последнего запущенного воркера (для логов)
+	queues   map[uint16]*queueState
+	disabled bool           // enabled != 1: воркеры остановлены, очереди ждут включения
+	wg       sync.WaitGroup // все горутины воркеров
+	lastID   int            // номер последнего запущенного воркера (для логов)
 }
 
 // queueState - состояние очереди в супервизоре.
@@ -65,8 +69,9 @@ func New(conf Conf, src, dst Client, logger *slog.Logger) *Mover {
 	}
 }
 
-// Reload просит супервизор перечитать queue_ids, workers и log_level (например, по SIGHUP).
-// Остальные параметры читаются при каждом использовании и в перечитывании не нуждаются.
+// Reload просит супервизор перечитать enabled, queue_ids, workers и log_level (например,
+// по SIGHUP). Остальные параметры читаются при каждом использовании и в перечитывании не
+// нуждаются.
 func (m *Mover) Reload() {
 	select {
 	case m.reload <- struct{}{}:
@@ -75,9 +80,11 @@ func (m *Mover) Reload() {
 }
 
 // Run выполняет перенос до отмены ctx (режим сервиса) или до опустошения всех очередей
-// (режим one-shot, nil). Отмена ctx в режиме one-shot до опустошения очередей - [ErrInterrupted];
-// ошибка в обязательных параметрах при старте возвращается как есть. Остановка дожидается
-// завершения текущих итераций воркеров.
+// (режим one-shot, nil). Пока enabled != 1, воркеры не запускаются: очереди ждут включения
+// (в лог пишется сообщение уровня info), в режиме one-shot Run не завершается. Отмена ctx в
+// режиме one-shot до опустошения очередей - [ErrInterrupted]; ошибка в обязательных
+// параметрах при старте возвращается как есть. Остановка дожидается завершения текущих
+// итераций воркеров.
 func (m *Mover) Run(ctx context.Context) error {
 	ctx = advslog.NewContext(ctx, m.logger)
 
@@ -142,13 +149,16 @@ func (m *Mover) subscribe() <-chan struct{} {
 	return updates
 }
 
-// apply применяет queue_ids, workers и log_level: останавливает очереди, исчезнувшие из списка,
-// запускает новые, подгоняет число воркеров. Ошибка в queue_ids - лог, прежний набор очередей
+// apply применяет enabled, queue_ids, workers и log_level: останавливает очереди, исчезнувшие
+// из списка, запускает новые, подгоняет число воркеров (ноль, пока перенос выключен - очереди
+// и их счётчики при этом сохраняются). Ошибка в queue_ids - лог, прежний набор очередей
 // продолжает работать.
 func (m *Mover) apply(ctx context.Context) {
 	if level := m.conf.logLevel(ctx); advslog.Level.Level() != level {
 		advslog.Level.Set(level)
 	}
+
+	m.applyEnabled()
 
 	ids, err := m.conf.queueIDs()
 	if err != nil {
@@ -158,6 +168,10 @@ func (m *Mover) apply(ctx context.Context) {
 	}
 
 	workers := m.conf.workers(ctx)
+	if m.disabled {
+		workers = 0
+	}
+
 	oneShot := m.conf.oneShot()
 
 	for id, qs := range m.queues {
@@ -181,6 +195,23 @@ func (m *Mover) apply(ctx context.Context) {
 
 		qs.done = false // one-shot выключили - опустошённые очереди снова обслуживаются
 		m.resize(ctx, id, qs, workers)
+	}
+}
+
+// applyEnabled перечитывает выключатель enabled и пишет в лог о его переключении (и о
+// выключенном переносе при старте).
+func (m *Mover) applyEnabled() {
+	disabled := !m.conf.enabled()
+	if disabled == m.disabled {
+		return
+	}
+
+	m.disabled = disabled
+
+	if disabled {
+		m.logger.Info(msgDisabled)
+	} else {
+		m.logger.Info("moving is enabled")
 	}
 }
 
@@ -330,8 +361,12 @@ func (m *Mover) finish() error {
 }
 
 // logProgress пишет строку прогресса по каждой очереди: счётчики (суммарно и за период)
-// и статистика очереди в A.
+// и статистика очереди в A. Пока перенос выключен, напоминает об этом.
 func (m *Mover) logProgress(ctx context.Context) {
+	if m.disabled {
+		m.logger.Info(msgDisabled)
+	}
+
 	for _, id := range m.queueIDs() {
 		qs := m.queues[id]
 		current := qs.counters.snapshot()

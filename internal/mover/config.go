@@ -28,6 +28,7 @@ var _ Conf = (*onlineconf.Subtree)(nil)
 
 // Пути параметров утилиты относительно её поддерева onlineconf (описание - godoc cmd/queued-mover).
 const (
+	ConfEnabled        = "/enabled"          // 1 - переносить события, иначе ждать включения
 	ConfQueueIDs       = "/queue_ids"        // очереди для переноса, формат /tp/go/queue_ids
 	ConfOneShot        = "/one_shot"         // выйти, когда все очереди пусты
 	ConfPreserveIDs    = "/preserve_ids"     // сохранять ID событий
@@ -115,6 +116,11 @@ func (s *settings) queueIDs() ([]uint16, error) {
 	}
 
 	return queueconfig.ParseQueueIDs(str)
+}
+
+// enabled - выключатель переноса: по умолчанию (нет параметра, 0 или пустое значение) выключен.
+func (s *settings) enabled() bool {
+	return s.conf.GetBool(ConfEnabled, false)
 }
 
 func (s *settings) oneShot() bool {

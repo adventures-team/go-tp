@@ -35,10 +35,12 @@ const (
 	moverDeferDelay = 3 * time.Second
 )
 
-// moverTest - окружение теста: модуль onlineconf и клиенты обоих кластеров.
+// moverTest - окружение теста: модуль onlineconf (cdb во временном каталоге теста) и клиенты
+// обоих кластеров.
 type moverTest struct {
 	ctx      context.Context
 	logger   *slog.Logger
+	cdb      string
 	module   *onlineconf.Module
 	src, dst *queuedclient.QueuedClient
 }
@@ -48,11 +50,19 @@ func newMoverTest(t *testing.T, overrides map[string]any) *moverTest {
 
 	logger := advslog.InitTest(t)
 	ctx := advslog.NewContext(context.Background(), logger)
-	module := moverModule(t, overrides)
+	cdb := filepath.Join(t.TempDir(), "TREE.cdb")
+
+	buildMoverCDB(t, cdb, overrides)
+
+	module, err := onlineconf.OpenModule(cdb)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	mt := &moverTest{
 		ctx:    ctx,
 		logger: logger,
+		cdb:    cdb,
 		module: module,
 		src:    dialSide(ctx, t, module, "src"),
 		dst:    dialSide(ctx, t, module, "dst"),
@@ -65,9 +75,13 @@ func newMoverTest(t *testing.T, overrides map[string]any) *moverTest {
 	return mt
 }
 
-// moverModule собирает onlineconf-модуль из поддерева queued-mover в build/local/config.yaml
-// с переопределениями параметров.
-func moverModule(t *testing.T, overrides map[string]any) *onlineconf.Module {
+// buildMoverCDB собирает onlineconf-модуль cdb из поддерева queued-mover в build/local/config.yaml
+// с переопределениями параметров и атомарно подменяет файл (rename в том же каталоге) - так же,
+// как это делает onlineconf-updater: onlineconf-go следит за каталогом через fsnotify и
+// перечитывает модуль по событию Create (см. replaceServers). В поддерево добавляются child lists
+// (ключи "<path>/" со списком детей, как в cdb от onlineconf-updater): без них подписка на поддерево
+// (SubscribeSubtree) не замечает изменений параметров.
+func buildMoverCDB(t *testing.T, cdb string, overrides map[string]any) {
 	t.Helper()
 
 	raw, err := os.ReadFile(fixtureYAML())
@@ -90,27 +104,54 @@ func moverModule(t *testing.T, overrides map[string]any) *onlineconf.Module {
 		subtree[key] = value
 	}
 
+	addChildLists(subtree)
+
 	out, err := yaml.Marshal(map[string]any{"queued-mover": subtree})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	dir := t.TempDir()
-	yamlPath := filepath.Join(dir, "mover.yaml")
+	yamlPath := filepath.Join(filepath.Dir(cdb), "mover.yaml")
 
 	if err := os.WriteFile(yamlPath, out, 0o600); err != nil {
 		t.Fatal(err)
 	}
 
-	cdb := filepath.Join(dir, "TREE.cdb")
-	buildCDB(t, yamlPath, cdb)
+	tmp := cdb + ".tmp"
+	buildCDB(t, yamlPath, tmp)
 
-	module, err := onlineconf.OpenModule(cdb)
-	if err != nil {
+	if err := os.Rename(tmp, cdb); err != nil {
 		t.Fatal(err)
 	}
+}
 
-	return module
+// addChildLists добавляет в каждый узел дерева ключ "" со списком детей: yaml2cdb пишет его как
+// child list "<path>/" (см. комментарий к tp/go/log в build/local/config.yaml).
+func addChildLists(node map[string]any) {
+	children := make([]string, 0, len(node))
+
+	for key, value := range node {
+		if key == "" {
+			continue
+		}
+
+		children = append(children, key)
+
+		if child, ok := value.(map[string]any); ok {
+			addChildLists(child)
+		}
+	}
+
+	sort.Strings(children)
+	node[""] = children
+}
+
+// reconfigure пересобирает модуль onlineconf с другими переопределениями: работающий
+// супервизор узнаёт об изменениях по подписке.
+func (mt *moverTest) reconfigure(t *testing.T, overrides map[string]any) {
+	t.Helper()
+
+	buildMoverCDB(t, mt.cdb, overrides)
 }
 
 // dialSide создаёт клиент кластера side (src или dst) так же, как это делает cmd/queued-mover.
@@ -131,6 +172,27 @@ func (mt *moverTest) run(timeout time.Duration) error {
 	defer cancel()
 
 	return mover.New(mt.module.Subtree(moverSubtree), mt.src, mt.dst, mt.logger).Run(ctx)
+}
+
+// waitActive ждёт, пока в очереди кластера client не активируется want событий (queued
+// активирует новые события периодической процедурой).
+func waitActive(ctx context.Context, t *testing.T, client *queuedclient.QueuedClient, want uint32, timeout time.Duration) {
+	t.Helper()
+
+	deadline := time.Now().Add(timeout)
+
+	for {
+		items, active, locked := sumQueueStat(ctx, t, client, testMoverQueueID)
+		if active >= want {
+			return
+		}
+
+		if time.Now().After(deadline) {
+			t.Fatalf("queue stat: items %d, active %d, locked %d; want %d active events before the deadline", items, active, locked, want)
+		}
+
+		time.Sleep(testPollDelay / 5)
+	}
 }
 
 // assertSourceEmpty проверяет по статистике, что в очереди A не осталось событий.
@@ -384,6 +446,55 @@ func TestMoverService(t *testing.T) {
 	time.Sleep(testPollDelay) // сервис опрашивает A
 
 	published := publishEvents(mt.ctx, t, mt.src, 3, "svc", autoID)
+	got := collectEvents(mt.ctx, t, mt.dst, len(published), moverWaitEvents)
+
+	if diff := cmp.Diff(sortedStrings(mapValues(published)...), sortedStrings(got...)); diff != "" {
+		t.Errorf("payloads in the destination mismatch (-want +got):\n%s", diff)
+	}
+
+	cancel()
+
+	if err := <-done; err != nil {
+		t.Errorf("Run after stop: %v, want nil", err)
+	}
+
+	mt.assertSourceEmpty(t)
+}
+
+// TestMoverEnabled - выключатель enabled: с enabled = 0 сервис не трогает события в A (даже
+// активные); включение в onlineconf (пересборка cdb - как onlineconf-updater) доходит до
+// супервизора по подписке, и события переносятся в B. stat_period больше таймаута теста:
+// периодическое перечитывание конфига не должно подменять подписку.
+func TestMoverEnabled(t *testing.T) {
+	overrides := map[string]any{"one_shot": 0, "enabled": 0, "stat_period": int(2 * moverRunTimeout / time.Second)}
+	mt := newMoverTest(t, overrides)
+
+	ctx, cancel := context.WithTimeout(mt.ctx, moverRunTimeout)
+	defer cancel()
+
+	done := make(chan error, 1)
+
+	go func() {
+		done <- mover.New(mt.module.Subtree(moverSubtree), mt.src, mt.dst, mt.logger).Run(ctx)
+	}()
+
+	published := publishEvents(mt.ctx, t, mt.src, 3, "off", autoID)
+	want := uint32(len(published))
+
+	waitActive(mt.ctx, t, mt.src, want, moverWaitEvents)
+	time.Sleep(testPollDelay) // включённый сервис за это время выбрал бы активные события
+
+	if items, active, locked := sumQueueStat(mt.ctx, t, mt.src, testMoverQueueID); items != want || active != want || locked != 0 {
+		t.Errorf("source while disabled: items %d, active %d, locked %d; want %d untouched active events", items, active, locked, want)
+	}
+
+	if items, _, _ := sumQueueStat(mt.ctx, t, mt.dst, testMoverQueueID); items != 0 {
+		t.Errorf("destination while disabled: %d items, want 0", items)
+	}
+
+	overrides["enabled"] = 1
+	mt.reconfigure(t, overrides)
+
 	got := collectEvents(mt.ctx, t, mt.dst, len(published), moverWaitEvents)
 
 	if diff := cmp.Diff(sortedStrings(mapValues(published)...), sortedStrings(got...)); diff != "" {

@@ -26,6 +26,7 @@ var errTransport = errors.New("i/o timeout")
 // testWorkerConf - настройки воркера для тестов: быстрые паузы, defer_time testDeferTime.
 func testWorkerConf(extra map[string]string) *fakeConf {
 	values := map[string]string{
+		ConfEnabled:   "1",
 		ConfQueueIDs:  fmt.Sprint(testQueueID),
 		ConfPollDelay: "0.001",
 		ConfDeferTime: "30s",
