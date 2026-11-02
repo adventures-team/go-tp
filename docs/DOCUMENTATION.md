@@ -47,7 +47,7 @@ Package tp \- высокоуровневая библиотека для раб�
 - [type IgnoreDuplicateItems](<#IgnoreDuplicateItems>)
 - [type InitOption](<#InitOption>)
   - [func WithInstanceName\(instanceName string\) InitOption](<#WithInstanceName>)
-  - [func WithLogLevelConfig\(lc advslog.LevelConfig\) InitOption](<#WithLogLevelConfig>)
+  - [func WithLogLevelConfig\(lc advslog.Config\) InitOption](<#WithLogLevelConfig>)
   - [func WithLogger\(logger \*slog.Logger\) InitOption](<#WithLogger>)
   - [func WithMetrics\(ms advmetricsset.Set\) InitOption](<#WithMetrics>)
 - [type InitOptions](<#InitOptions>)
@@ -605,10 +605,10 @@ WithInstanceName устанавливает имя инстанса.
 ### func [WithLogLevelConfig](<https://github.com/adventures-team/go-tp/blob/master/init.go#L72>)
 
 ```go
-func WithLogLevelConfig(lc advslog.LevelConfig) InitOption
+func WithLogLevelConfig(lc advslog.Config) InitOption
 ```
 
-WithLogLevelConfig включает пер\-пакетные уровни логгирования из указанного поддерева онлайнконфа \(\[advslog.WithLevelConfig\]\) \- например, module.Subtree\("/tp/go/log"\). Оверрайд для пакета задаётся ключом "\<root\>/\<import\-path\>/level", в частности "/tp/go/log/github.com/adventures\-team/go\-iprotoconn/level" задаёт уровень логгирования iproto\-транспорта независимо от прикладных уровней.
+WithLogLevelConfig включает пер\-пакетные уровни логгирования из указанного поддерева онлайнконфа \(\[advslog.WithConfig\]\) \- например, module.Subtree\("/tp/go/log"\). Оверрайд для пакета задаётся ключом "\<root\>/\<import\-path\>/level", в частности "/tp/go/log/github.com/adventures\-team/go\-iprotoconn/level" задаёт уровень логгирования iproto\-транспорта независимо от прикладных уровней.
 
 Правила использования:
 

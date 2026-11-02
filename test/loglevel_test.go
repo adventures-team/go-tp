@@ -64,7 +64,7 @@ func TestPerPackageLogLevels(t *testing.T) {
 	advslog.Level.Set(slog.LevelWarn)
 
 	rec := &recordingTB{}
-	logger := advslog.InitTest(rec, advslog.WithLevelConfig(conf.Subtree("/tp/go/log")))
+	logger := advslog.InitTest(rec, advslog.WithConfig(conf.Subtree("/tp/go/log")))
 
 	if got := advslog.Level.Level(); got != slog.LevelWarn {
 		t.Fatalf("global level hijacked by level config: got %v, want %v (the fixture must not contain <root>/level)", got, slog.LevelWarn)

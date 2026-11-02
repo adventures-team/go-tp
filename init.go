@@ -21,7 +21,7 @@ type InitOptions struct {
 	instanceName   string
 	logger         *slog.Logger
 	metrics        advmetricsset.Set
-	logLevelConfig advslog.LevelConfig
+	logLevelConfig advslog.Config
 }
 
 // InitOption - [WithInstanceName], [WithLogger], [WithMetrics], [WithLogLevelConfig]
@@ -53,7 +53,7 @@ func WithMetrics(ms advmetricsset.Set) InitOption {
 }
 
 // WithLogLevelConfig включает пер-пакетные уровни логгирования из указанного
-// поддерева онлайнконфа ([advslog.WithLevelConfig]) - например,
+// поддерева онлайнконфа ([advslog.WithConfig]) - например,
 // module.Subtree("/tp/go/log"). Оверрайд для пакета задаётся ключом
 // "<root>/<import-path>/level", в частности "/tp/go/log/github.com/adventures-team/go-iprotoconn/level"
 // задаёт уровень логгирования iproto-транспорта независимо от прикладных уровней.
@@ -69,7 +69,7 @@ func WithMetrics(ms advmetricsset.Set) InitOption {
 //   - [advslog.Init] выполняется один раз на процесс: если приложение уже
 //     вызывало его без опций, поднастройка не применится - опция должна попасть
 //     в самый первый Init.
-func WithLogLevelConfig(lc advslog.LevelConfig) InitOption {
+func WithLogLevelConfig(lc advslog.Config) InitOption {
 	return func(opt *InitOptions) {
 		opt.logLevelConfig = lc
 	}
@@ -81,7 +81,7 @@ func (opt *InitOptions) advslogOpts() []advslog.Option {
 		return nil
 	}
 
-	return []advslog.Option{advslog.WithLevelConfig(opt.logLevelConfig)}
+	return []advslog.Option{advslog.WithConfig(opt.logLevelConfig)}
 }
 
 // InitProcessor - инициализация типового обработчика очередей. Простейший случай:

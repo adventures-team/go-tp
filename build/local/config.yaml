@@ -7,7 +7,7 @@ tp:
     workers: 5
     queue_ids: 1122,1123
     initial_delay: 5s
-    # пер-пакетные уровни логгирования (advslog.WithLevelConfig, см. tp.WithLogLevelConfig).
+    # пер-пакетные уровни логгирования (advslog.WithConfig, см. tp.WithLogLevelConfig).
     # Ключи "": [...] - это child lists ("<path>/" со списком детей): без них advslog
     # не найдёт оверрайды и не подпишется на изменения поддерева.
     # NB: ключа log/level нет намеренно: глобальным уровнем владеет параметр log_level (applyConfig),
