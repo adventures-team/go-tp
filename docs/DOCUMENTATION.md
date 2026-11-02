@@ -2008,7 +2008,7 @@ type QueuedClient struct {
 ```
 
 <a name="Dial"></a>
-### func [Dial](<https://github.com/adventures-team/go-tp/blob/master/queuedclient/client.go#L114>)
+### func [Dial](<https://github.com/adventures-team/go-tp/blob/master/queuedclient/client.go#L125>)
 
 ```go
 func Dial(ctx context.Context, conf *queueconfig.Config, opts ...DialOption) (*QueuedClient, error)
@@ -2018,7 +2018,9 @@ Dial создаёт клиент queued по списку серверов из 
 
 Соединения устанавливаются в фоне \(/eager\-dial в go\-iprotoconn\) \- Dial не ждёт их установки и не возвращает ошибку при недоступности серверов \(как и раньше с RedialForever\); ошибка возвращается только при пустом списке серверов или некорректной конфигурации.
 
-Список серверов отслеживается по подписке онлайнконфа: смена адресов в /queueds/multi применяется без перезапуска \(соединения со старыми адресами закрываются, с новыми \- открываются\). Изменение числа шардов при этом требует перезапуска \- оно игнорируется запущенным tp с предупреждением в лог \(см. iprotoSource\).
+Список серверов отслеживается по подписке онлайнконфа: смена адресов в /queueds/multi применяется без перезапуска \(соединения со старыми адресами закрываются, с новыми \- открываются\). Число шардов при этом зафиксировано на момент Dial: список другой длины игнорируется \(с предупреждением в лог, один раз на значение\), действовать продолжает прежний, а изменение числа шардов требует перезапуска.
+
+Это диктует перло\-совместимая схема шардирования, а не транспорт \(go\-iprotoconn умеет применять топологию с другим числом шардов\) и не queued: сам queued о шардах не знает, шардирование \- клиентское. Кластер \- это список независимых серверов queued, номер шарда \- позиция сервера в этом списке и часть идентификатора события на стороне клиента \(queuedproto.EventID\): в шарде с этим номером событие хранится, туда же идут Delete, Defer и GetByIDs; события с явным ID кладутся в шард по хешу от ID по модулю числа шардов \([CalcShard](<#CalcShard>)\) \- так же, как в перле. При смене числа шардов на лету уже опубликованные события искались бы не в тех шардах, а размещение по ID изменилось бы для всего хранимого \- поэтому число шардов меняется только с перезапуском.
 
 <a name="QueuedClient.Defer"></a>
 ### func \(\*QueuedClient\) [Defer](<https://github.com/adventures-team/go-tp/blob/master/queuedclient/api.go#L149>)
@@ -2080,7 +2082,7 @@ GetByIDsBroadcast запрашивает события из очереди queu
 Ретраи в случае ошибок не производятся.
 
 <a name="QueuedClient.IsHealthy"></a>
-### func \(\*QueuedClient\) [IsHealthy](<https://github.com/adventures-team/go-tp/blob/master/queuedclient/client.go#L192>)
+### func \(\*QueuedClient\) [IsHealthy](<https://github.com/adventures-team/go-tp/blob/master/queuedclient/client.go#L204>)
 
 ```go
 func (qc *QueuedClient) IsHealthy() bool
@@ -2091,7 +2093,7 @@ IsHealthy сообщает о работоспособности кластер�
 Соединения устанавливаются по требованию и в фоне, поэтому "холодный" клиент сразу после Dial считается здоровым \- метод отражает именно наличие проблем, а не факт установленных TCP\-соединений.
 
 <a name="QueuedClient.IsOnline"></a>
-### func \(\*QueuedClient\) [IsOnline](<https://github.com/adventures-team/go-tp/blob/master/queuedclient/client.go#L220>)
+### func \(\*QueuedClient\) [IsOnline](<https://github.com/adventures-team/go-tp/blob/master/queuedclient/client.go#L232>)
 
 ```go
 func (qc *QueuedClient) IsOnline() bool
@@ -2149,7 +2151,7 @@ MakeUnicastRequest посылает запрос req к указанному ш�
 Если задан shard == [BalanceShard](<#ConfServers>), шард выбирается по round robin. Если запрос гарантированно не был отправлен \(\[iprotoconn.RequestNotExecuted\] \- например, у шарда открыт circuit breaker\), пробуется следующий шард \- это безопасно даже для неидемпотентных запросов.
 
 <a name="QueuedClient.MetricsSet"></a>
-### func \(\*QueuedClient\) [MetricsSet](<https://github.com/adventures-team/go-tp/blob/master/queuedclient/client.go#L174>)
+### func \(\*QueuedClient\) [MetricsSet](<https://github.com/adventures-team/go-tp/blob/master/queuedclient/client.go#L186>)
 
 ```go
 func (qc *QueuedClient) MetricsSet() advmetricsset.Set
@@ -2212,7 +2214,7 @@ func (qc *QueuedClient) SetActivationTime(ctx context.Context, queueID uint16, a
 SetActivationTime устанавливает время активации для указанных событий. Обновления производятся пачками по update\_batch\_size событий.
 
 <a name="QueuedClient.SetMetricsSet"></a>
-### func \(\*QueuedClient\) [SetMetricsSet](<https://github.com/adventures-team/go-tp/blob/master/queuedclient/client.go#L181>)
+### func \(\*QueuedClient\) [SetMetricsSet](<https://github.com/adventures-team/go-tp/blob/master/queuedclient/client.go#L193>)
 
 ```go
 func (qc *QueuedClient) SetMetricsSet(ms advmetricsset.Set)
@@ -2221,13 +2223,13 @@ func (qc *QueuedClient) SetMetricsSet(ms advmetricsset.Set)
 SetMetricsSet сохраняет Set для прикладных метрик \(tp\_events\_\* и т.д., см. Queue\). Транспортные метрики iproto\_\* этим методом не включаются \- реестр подключается только при создании клиента опцией [WithMetricsSet](<#WithMetricsSet>).
 
 <a name="QueuedClient.ShardNum"></a>
-### func \(\*QueuedClient\) [ShardNum](<https://github.com/adventures-team/go-tp/blob/master/queuedclient/client.go#L160>)
+### func \(\*QueuedClient\) [ShardNum](<https://github.com/adventures-team/go-tp/blob/master/queuedclient/client.go#L172>)
 
 ```go
 func (qc *QueuedClient) ShardNum() uint
 ```
 
-ShardNum возвращает количество шардов, указанных в /queueds/multi.
+ShardNum возвращает количество шардов, указанных в /queueds/multi на момент [Dial](<#Dial>) \(почему оно не меняется на лету \- см. там же\).
 
 <a name="RequestFunc"></a>
 ## type [RequestFunc](<https://github.com/adventures-team/go-tp/blob/master/queuedclient/request.go#L20>)
@@ -2627,6 +2629,8 @@ $Root/log_level           = info
 ```
 
 Длительности: голое число \- секунды, иначе синтаксис time.ParseDuration.
+
+Адреса шардов A и B перечитываются на лету по подписке onlineconf, как queueds в tp \(см. queuedclient.Dial\): смена адреса шарда применяется без перезапуска, а список другой длины игнорируется с предупреждением в лог \- изменение числа шардов A или B требует перезапуска утилиты. Для B это важно и при preserve\_ids: шард события в B вычисляется из числа шардов B.
 
 ### Режимы
 

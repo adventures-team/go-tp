@@ -7,7 +7,7 @@ import (
 )
 
 func TestCalcShard(t *testing.T) {
-	// перло-совместимое значение: crc32("1") = 0x83DCEFB7, нечётное - шард 1 из 2
+	// перл-совместимое значение: crc32("1") = 0x83DCEFB7, нечётное - шард 1 из 2
 	if got := CalcShard(1, 2); got != 1 {
 		t.Errorf("CalcShard(1, 2) = %d, want 1", got)
 	}
