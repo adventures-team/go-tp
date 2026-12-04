@@ -12,6 +12,8 @@ github.com/adventures-team/go-iprotoconn v0.0.7 h1:b7JDlDxrwI2NAkVkHbv0OAx7OaeFt
 github.com/adventures-team/go-iprotoconn v0.0.7/go.mod h1:1y/eofCIqOsb/7aqNXT9gCA9MDLeZ9RZl3DOEBTRr1U=
 github.com/adventures-team/go-queuedproto v0.0.13 h1:FHXT1tVuL0Gh5sYnerwNanjJdrYPFzlOAy/rhQkMW7o=
 github.com/adventures-team/go-queuedproto v0.0.13/go.mod h1:ztuu3abL6Ipt6jAGKL62LOJ+9qBj7WQwIrKsMGO6JZk=
+github.com/adventures-team/go-queuedproto v0.0.14 h1:E7dQaFXdVUBULd1QlAV4YZrih7bovDB3pzIACuuQNak=
+github.com/adventures-team/go-queuedproto v0.0.14/go.mod h1:bSz43x00qQMMdRnQapCJBYyk+PZqsHRE0ven1ZZoM/4=
 github.com/adventures-team/go-type-parser v0.0.2 h1:gT/vzEz4imWY+TXeLVbPxF8iOgEdGwYdkyFL9pEWxd8=
 github.com/adventures-team/go-type-parser v0.0.2/go.mod h1:qv/zxdH/ElOXq3/eSmu2q82Xt7QyYHPX1vgYZB1MIUs=
 github.com/colinmarc/cdb v0.0.0-20190223170904-60f317823f70 h1:1uCY1nJQwssamFp/L2rk8rRycjBn0l2nYIrP/pPBRgE=

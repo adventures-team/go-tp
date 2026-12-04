@@ -44,7 +44,7 @@ require (
 
 require (
 	github.com/adventures-team/go-adv-metrics v0.0.7
-	github.com/adventures-team/go-queuedproto v0.0.13
+	github.com/adventures-team/go-queuedproto v0.0.14
 	github.com/colinmarc/cdb v0.0.0-20190223170904-60f317823f70 // indirect
 	github.com/fsnotify/fsnotify v1.10.1 // indirect
 	github.com/go-faker/faker/v4 v4.12.1
