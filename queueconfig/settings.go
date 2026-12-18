@@ -200,7 +200,8 @@ func (c *Config) WorkersCount(ctx context.Context, queueID uint16) (int, error) 
 }
 
 // DeferTime получает defer_time для указанной очереди. Dалидное значение возвращается всегда (default: DefaultDeferTime), ошибку надо просто напечатать в лог.
-// К времени добавляется рандомное значение, максимум defer_time_jitter (default: DefaultDeferTimeJitter)
+// К времени добавляется рандомное значение, максимум defer_time_jitter (default: DefaultDeferTimeJitter); 0 - без добавки,
+// отрицательное значение - ошибка (используется default).
 func (c *Config) DeferTime(ctx context.Context, queueID uint16) time.Duration {
 	deferTime, err := c.getDurationPerQueue(queueID, "/defer_time")
 	if err != nil {
@@ -208,13 +209,17 @@ func (c *Config) DeferTime(ctx context.Context, queueID uint16) time.Duration {
 		c.logError(ctx, err, DefaultDeferTime, "using the default")
 	}
 
-	jitter, err := c.getDurationPerQueue(queueID, "/defer_time_jitter")
+	jitter, err := c.getNonNegativeDurationPerQueue(queueID, "/defer_time_jitter")
 	if err != nil {
 		jitter = DefaultDeferTimeJitter
 		c.logError(ctx, err, DefaultDeferTimeJitter, "using the default")
 	}
 
-	return deferTime + time.Duration(rand.Int63n(int64(jitter))) //nolint:gosec
+	if jitter > 0 { // rand.Int63n паникует при n <= 0
+		deferTime += time.Duration(rand.Int63n(int64(jitter))) //nolint:gosec
+	}
+
+	return deferTime
 }
 
 // InitialDelay получает initial_delay для указанной очереди. По умолчанию: DefaultInitialDelay.
@@ -331,4 +336,17 @@ func (c *Config) RetryExp(queueID uint16, retrySuffix string) (float64, error) {
 	}
 
 	return pow, err
+}
+
+// RetryJitter возвращает retry_jitter для [tp.WithRetry] и [tp.WithRetry2] - максимум случайной добавки
+// к задержке повтора: к каждой задержке добавляется значение, равномерно распределённое в [0, retry_jitter),
+// чтобы события, упавшие одной пачкой, не возвращались в обработку одной волной. 0 - без добавки.
+// По умолчанию - доля [DefaultRetryJitterRate] от задержки первого повтора firstDelay.
+func (c *Config) RetryJitter(queueID uint16, retrySuffix string, firstDelay time.Duration) (time.Duration, error) {
+	jitter, err := c.getNonNegativeDurationPerQueue(queueID, "/retry"+retrySuffix+"_jitter")
+	if isNotFound(err) {
+		return max(0, time.Duration(float64(firstDelay)*DefaultRetryJitterRate)), nil
+	}
+
+	return jitter, err
 }

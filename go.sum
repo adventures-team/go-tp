@@ -10,8 +10,6 @@ github.com/adventures-team/go-iproto v0.0.18 h1:SDzhLaEtjrLf+CgX1ujp66GpuayX1Ycr
 github.com/adventures-team/go-iproto v0.0.18/go.mod h1:m+nAdYpfS/rJ1zo20HrGmFHq/sC4KcOhdJ+GPDdnQK4=
 github.com/adventures-team/go-iprotoconn v0.0.7 h1:b7JDlDxrwI2NAkVkHbv0OAx7OaeFtJXvR7+IEbNhJM8=
 github.com/adventures-team/go-iprotoconn v0.0.7/go.mod h1:1y/eofCIqOsb/7aqNXT9gCA9MDLeZ9RZl3DOEBTRr1U=
-github.com/adventures-team/go-queuedproto v0.0.13 h1:FHXT1tVuL0Gh5sYnerwNanjJdrYPFzlOAy/rhQkMW7o=
-github.com/adventures-team/go-queuedproto v0.0.13/go.mod h1:ztuu3abL6Ipt6jAGKL62LOJ+9qBj7WQwIrKsMGO6JZk=
 github.com/adventures-team/go-queuedproto v0.0.14 h1:E7dQaFXdVUBULd1QlAV4YZrih7bovDB3pzIACuuQNak=
 github.com/adventures-team/go-queuedproto v0.0.14/go.mod h1:bSz43x00qQMMdRnQapCJBYyk+PZqsHRE0ven1ZZoM/4=
 github.com/adventures-team/go-type-parser v0.0.2 h1:gT/vzEz4imWY+TXeLVbPxF8iOgEdGwYdkyFL9pEWxd8=

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"math"
+	"math/rand/v2"
 	"sync"
 	"time"
 
@@ -111,18 +112,25 @@ func OnRetryExhausted[T RetryableEvent](f func(T)) RetryOption {
 //
 // Настройки в onlineconf (задаются для очереди или глобально):
 //
-//	retry_limit - максимальное количество попыток, после которого событие удаляется. Формат - int
-//	retry_type  - тип задержки - const или constant - постоянная, lin или linear - линейная, exp или exponential - экспоненциальная
-//	retry_delay - постоянная часть задержки (для всех типов). Формат - [time.ParseDuration]
-//	retry_coeff - коэффициент (для линейной или экспоненциальной задержки). Формат - [time.ParseDuration]
-//	retry_exp   - экспонента. Формат - float. Значение по умолчанию - 2.
+//	retry_limit  - максимальное количество попыток, после которого событие удаляется. Формат - int
+//	retry_type   - тип задержки - const или constant - постоянная, lin или linear - линейная, exp или exponential - экспоненциальная
+//	retry_delay  - постоянная часть задержки (для всех типов). Формат - [time.ParseDuration]
+//	retry_coeff  - коэффициент (для линейной или экспоненциальной задержки). Формат - [time.ParseDuration]
+//	retry_exp    - экспонента. Формат - float. Значение по умолчанию - 2.
+//	retry_jitter - максимум случайной добавки к задержке (может быть больше самой задержки).
+//	               Формат - [time.ParseDuration], 0 - без добавки. Значение по умолчанию - 20% от задержки первого повтора.
 //
 //	Задержка вычисляется по формуле:
 //	  constant:   retry_delay
 //	  linear:     retry_delay + retry_coeff * retryCount
 //	  exponential: retry_delay + retry_coeff * retry_exp ^ retryCount
 //
-// где Count - номер текущей попытки (начиная с 0)
+// где Count - номер текущей попытки (начиная с 0), плюс случайная добавка в [0, retry_jitter): события,
+// упавшие одной пачкой (например, при недоступности внешнего сервиса), возвращаются в обработку не одной
+// волной. Значение retry_jitter по умолчанию - [queueconfig.DefaultRetryJitterRate] от задержки первого
+// повтора: retry_delay для constant и linear, retry_delay + retry_coeff для exponential. Задержка передаётся
+// в queued в целых секундах (округляется до ближайшей), поэтому при коротких задержках добавка по умолчанию
+// события почти не разносит - для них retry_jitter стоит задать явно.
 //
 // Пример:
 //
@@ -273,7 +281,50 @@ func (el *expLimiter) nextDelay(count uint32) (time.Duration, bool) {
 	return el.delay + el.coeff*time.Duration(math.Pow(el.exp, float64(count))), true
 }
 
+// jitterLimiter добавляет к задержкам лимитера случайную добавку, равномерно распределённую в [0, jitter)
+// (retry_jitter): события, упавшие одной пачкой, возвращаются в обработку не одной волной.
+// jitter > 0 (rand.N паникует при n <= 0).
+type jitterLimiter struct {
+	retryLimiter
+
+	jitter time.Duration
+}
+
+func (jl *jitterLimiter) nextDelay(count uint32) (time.Duration, bool) {
+	delay, ok := jl.retryLimiter.nextDelay(count)
+	if !ok {
+		return 0, false
+	}
+
+	return delay + rand.N(jl.jitter), true //nolint:gosec // для разброса задержек криптостойкость не нужна
+}
+
+// newRetryLimiter создаёт лимитер повторов очереди по настройкам retry<retrySuffix>_*: задержка
+// по формуле retry_type плюс случайная добавка до retry_jitter.
 func newRetryLimiter(conf *queueconfig.Config, queueID uint16, retrySuffix string) (retryLimiter, error) {
+	limiter, err := newBaseRetryLimiter(conf, queueID, retrySuffix)
+	if err != nil {
+		return nil, err
+	}
+
+	// задержка первого повтора - база retry_jitter по умолчанию; при retry_limit = 0 повторов нет,
+	// и её значение (0) ни на что не влияет
+	firstDelay, _ := limiter.nextDelay(0)
+
+	jitter, err := conf.RetryJitter(queueID, retrySuffix, firstDelay)
+	if err != nil {
+		return nil, err
+	}
+
+	if jitter <= 0 {
+		return limiter, nil
+	}
+
+	return &jitterLimiter{retryLimiter: limiter, jitter: jitter}, nil
+}
+
+// newBaseRetryLimiter создаёт лимитер с задержкой по формуле retry_type, без retry_jitter.
+func newBaseRetryLimiter(conf *queueconfig.Config, queueID uint16, retrySuffix string) (retryLimiter, error) {
 	typ, err := conf.RetryType(queueID)
 	if err != nil {
 		return nil, err
@@ -373,6 +424,13 @@ type retry2Opt struct {
 	onRetryExhausted func(RetryableEvent2, string)
 }
 
+// WithRetry2 - аналог [WithRetry] для событий с двумя независимыми счётчиками повторов ([RetryableEvent2]:
+// методы Retry1 и Retry2). Настройки в onlineconf - как у [WithRetry] (retry_type - общий), но с именем
+// счётчика: retry1_limit, retry1_delay, retry1_coeff, retry1_exp, retry1_jitter и retry2_* (имена "1" и "2"
+// меняются опцией [Retry2CounterNames]). Если вызваны оба метода, событие откладывается на большую из двух
+// задержек.
+//
+// Опции: [OnRetry2], [OnRetry2Exhausted], [Retry2CounterNames].
 func WithRetry2[EvType RetryableEvent2, EvSlice ~[]EvType](handler Handler[EvType, EvSlice], opts ...Retry2Option) Handler[EvType, EvSlice] { //nolint:gocognit
 	opt := retry2Opt{
 		retry1: "1",

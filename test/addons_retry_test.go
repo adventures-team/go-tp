@@ -6,6 +6,7 @@ import (
 	"context"
 	"log/slog"
 	"os"
+	"sync"
 	"testing"
 	"time"
 
@@ -43,7 +44,7 @@ func TestAddonsRetry(t *testing.T) {
 
 	slog.Info("test starting", "pid", os.Getpid())
 
-	handler := retryEventHandler{
+	handler := &retryEventHandler{
 		stopper: qm,
 	}
 
@@ -77,13 +78,32 @@ func TestAddonsRetry(t *testing.T) {
 	*/
 
 	qm.Run()
+
+	// 5 повторов с задержками exp (1s + 500ms * 2^n: 1.5s, 2s, 3s, 5s, 9s, в queued - в целых секундах)
+	// занимают не меньше ~16s, если задержки не перебиваются дефером по умолчанию (defer_time = 1s)
+	// в конце обработки пачки
+	if span := handler.span(); span < 12*time.Second {
+		t.Errorf("5 retries took %v, want >= 12s: retry delays are overridden", span)
+	}
 }
 
 type retryEventHandler struct {
 	stopper interface{ Stop() }
+
+	mu          sync.Mutex
+	first, last time.Time // время первой и последней обработки события
 }
 
-func (h retryEventHandler) handle(ctx context.Context, events []retryEvent) error {
+func (h *retryEventHandler) handle(ctx context.Context, events []retryEvent) error {
+	h.mu.Lock()
+
+	if h.first.IsZero() {
+		h.first = time.Now()
+	}
+
+	h.last = time.Now()
+	h.mu.Unlock()
+
 	needStop := false
 
 	for _, event := range events {
@@ -104,4 +124,12 @@ func (h retryEventHandler) handle(ctx context.Context, events []retryEvent) erro
 	}
 
 	return nil
+}
+
+// span возвращает время от первой до последней обработки события.
+func (h *retryEventHandler) span() time.Duration {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	return h.last.Sub(h.first)
 }

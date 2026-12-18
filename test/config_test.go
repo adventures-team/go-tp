@@ -88,6 +88,7 @@ func newMockConf(t *testing.T, queueID tp.QueueIDType) OnlineConfWithSubtree {
 
 	gconf.EXPECT().Subscribe("/").AnyTimes().Return(reloadChan, nil)
 	gconf.EXPECT().GetStringIfExists("/oom_soft_downscale_rate").AnyTimes().Return("-666", true)
+	gconf.EXPECT().GetStringIfExists("/retry_jitter").AnyTimes().Return("", false)
 
 	// per-instance
 	iconf := mockonlineconf.NewMockOnlineConf(gomock.NewController(t))
@@ -100,6 +101,7 @@ func newMockConf(t *testing.T, queueID tp.QueueIDType) OnlineConfWithSubtree {
 	iconf.EXPECT().GetStringIfExists("/oom_hard_limit").AnyTimes().DoAndReturn(func(string) (string, bool) { return confOOMHardLimit.Load().(string), true })
 	iconf.EXPECT().GetStringIfExists("/oom_soft_downscale_rate").AnyTimes().Return("", false)
 	iconf.EXPECT().GetStringIfExists("/oom_check_period").AnyTimes().Return("2s", true)
+	iconf.EXPECT().GetStringIfExists("/retry_jitter").AnyTimes().Return("", false)
 	iconf.EXPECT().GetIntErr("/workers_max").AnyTimes().DoAndReturn(func(string) (int, error) { return int(atomic.LoadInt32(&confWorkersMax)), nil })
 	iconf.EXPECT().GetIntErr("/workers_max_per_queue").AnyTimes().DoAndReturn(func(string) (int, error) { return int(atomic.LoadInt32(&confWorkersMaxPerQueue)), nil })
 
@@ -115,6 +117,7 @@ func newMockConf(t *testing.T, queueID tp.QueueIDType) OnlineConfWithSubtree {
 	iconf.EXPECT().GetStringIfExists(qprefix+"retry_delay").AnyTimes().Return("1s", true)
 	iconf.EXPECT().GetStringIfExists(qprefix+"retry_coeff").AnyTimes().Return("500ms", true)
 	iconf.EXPECT().GetStringIfExists(qprefix+"retry_exp").AnyTimes().Return("2", true)
+	iconf.EXPECT().GetStringIfExists(qprefix+"retry_jitter").AnyTimes().Return("", false) // не задан нигде - 20% от задержки первого повтора
 
 	return conf
 }

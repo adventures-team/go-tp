@@ -14,6 +14,7 @@ var (
 	ErrOOMSoftDownscaleRate = errors.New("oom_soft_downscale_rate should be >= 0")
 	ErrWorkersCount         = errors.New("workers count should be >=0")
 	ErrSlotsCount           = errors.New("slots count should be >=0")
+	ErrNegative             = errors.New("should be >= 0")
 )
 
 // ConfError - тип для ошибок, который можно как вернуть юзеру - так и эффективно записать в лог.

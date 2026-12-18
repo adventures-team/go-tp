@@ -107,6 +107,13 @@ type baseEventGetter interface {
 	getBaseEvent() *BaseEvent
 }
 
+// customDeferSetter - событие со встроенным BaseEvent, переданное как по указателю, так и по значению
+// (обработчики получают события по значению, см. [Register]): в отличие от getBaseEvent (pointer receiver),
+// setHasCustomDefer (value receiver) есть в наборе методов обоих.
+type customDeferSetter interface {
+	setHasCustomDefer()
+}
+
 func (bev *BaseEvent) getBaseEvent() *BaseEvent {
 	return bev
 }
@@ -150,7 +157,14 @@ func (bev BaseEvent) HasCustomDefer() bool {
 	return bev.flags.Load()&evHasCustomDefer != 0
 }
 
+// setHasCustomDefer помечает, что время повторной активации задано явно (и снимает пометку Done): такие
+// события не откладываются дефером по умолчанию в eventList.commit. Флаги общие у всех копий события;
+// у событий, полученных не из очереди (флагов нет), ничего не делает.
 func (bev BaseEvent) setHasCustomDefer() {
+	if bev.flags == nil {
+		return
+	}
+
 	oldFlags := bev.flags.Load()
 	newFlags := oldFlags&^evIsDeleted | evHasCustomDefer
 
@@ -170,9 +184,7 @@ func (bev BaseEvent) Defer(ctx context.Context, delay time.Duration) error {
 		return err
 	}
 
-	if bev.flags != nil {
-		bev.setHasCustomDefer()
-	}
+	bev.setHasCustomDefer()
 
 	return nil
 }

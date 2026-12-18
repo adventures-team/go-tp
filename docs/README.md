@@ -59,7 +59,7 @@ queued о шардах не знает, шардирование - клиент�
 * **workers_max**: абсолютный максимум воркеров всех очередей (для тушения аварий, < 0 - значение не используется, 0 - тушим всё)
 * **workers**: дефолтное кол-во воркеров, если не переопределено для очереди
 * **defer_time**: дефолтная задержка при ошибках обработки (синтаксис - https://pkg.go.dev/time#ParseDuration) (default: 5m)
-* **defer_time_jitter**: рандомная добавка к задержке при ошибках обработки (синтаксис - https://pkg.go.dev/time#ParseDuration) (default: 1m)
+* **defer_time_jitter**: максимум рандомной добавки к задержке при ошибках обработки (синтаксис - https://pkg.go.dev/time#ParseDuration), 0 - без добавки (default: 1m)
 * **initial_delay**: задержка обработки для новых событий (синтаксис - https://pkg.go.dev/time#ParseDuration) (default: 0)
 * **fetch_batch_size**: аналог events per iteration - максимальное кол-во событий, получаемых из queued за раз (default: 10)
 * **update_batch_size**: кол-во событий для delete/defer (default: 1000)

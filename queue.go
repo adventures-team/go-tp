@@ -61,7 +61,8 @@ type (
 		Publish(ctx context.Context, event Event, opts ...queuedclient.PublishOption) (queuedproto.EventID, error)
 
 		// Replace заменяет существующее событие в очереди. ID события должно быть обязательно задано.
-		// Если время срабатывания не установлено через опции, оно не изменяется.
+		// Если время срабатывания не установлено через опции, оно не изменяется. Установленное время
+		// не перебивается дефером по умолчанию в конце обработки пачки (см. [BaseEvent.HasCustomDefer]).
 		Replace(ctx context.Context, event Event, opts ...queuedclient.PublishOption) error
 
 		MetricsSet() advmetricsset.Set
@@ -295,8 +296,10 @@ func (qi *queueImpl) Replace(ctx context.Context, event Event, opts ...queuedcli
 		return err
 	}
 
-	if hasCustomDefer && bev != nil {
-		bev.setHasCustomDefer()
+	// флаг ставится и событиям, переданным по значению (обработчики получают их именно так, см. [Register]):
+	// иначе дефер по умолчанию в конце обработки пачки перебил бы заданное время срабатывания
+	if setter, ok := event.(customDeferSetter); ok && hasCustomDefer {
+		setter.setHasCustomDefer()
 	}
 
 	return nil

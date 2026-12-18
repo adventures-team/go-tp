@@ -16,4 +16,5 @@ const (
 	DefaultInitialDelay    = time.Duration(0)   // default for initial_delay
 	DefaultFetchBatchSize  = 10                 // default for fetch_batch_size
 	DefaultUpdateBatchSize = 1000               // default for update_batch_size
+	DefaultRetryJitterRate = 0.2                // default for retry_jitter: share of the first retry delay
 )

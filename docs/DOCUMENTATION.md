@@ -151,7 +151,7 @@ var SignalsExit = [...]os.Signal{syscall.SIGTERM, syscall.SIGINT}
 ```
 
 <a name="CalcShard"></a>
-## func [CalcShard](<https://github.com/adventures-team/go-tp/blob/master/event.go#L193>)
+## func [CalcShard](<https://github.com/adventures-team/go-tp/blob/master/event.go#L205>)
 
 ```go
 func CalcShard(eventID uint64, shardNum uint) uint
@@ -160,7 +160,7 @@ func CalcShard(eventID uint64, shardNum uint) uint
 CalcShard \- см. \[queuedclient.CalcShard\].
 
 <a name="EncodeEvent"></a>
-## func [EncodeEvent](<https://github.com/adventures-team/go-tp/blob/master/queue.go#L538>)
+## func [EncodeEvent](<https://github.com/adventures-team/go-tp/blob/master/queue.go#L541>)
 
 ```go
 func EncodeEvent(event Event) (eventData []byte, err error)
@@ -177,7 +177,7 @@ EncodeEvent кодирует событие.
 ID события, кроме интерфейса EventIDBuilder, можно также передать явно. Номер шарда будет вычислен из ID события, если оно задано одним из этих способов. Если EventID.ID == 0, шард будет выбран по round robin \(\[queuedclient.BalanceShard\]\).
 
 <a name="Register"></a>
-## func [Register](<https://github.com/adventures-team/go-tp/blob/master/queue.go#L471>)
+## func [Register](<https://github.com/adventures-team/go-tp/blob/master/queue.go#L474>)
 
 ```go
 func Register[EvType Event, EvSlice ~[]EvType](q Queue, handler func(context.Context, EvSlice) error) error
@@ -206,7 +206,7 @@ func NewBaseEvent() BaseEvent
 NewBaseEvent \- для использования в тестах. Возвращает проинициализированный BaseEvent, в котором будут работать флаги \(в частности, метод Done\). Для отправки инициализировать событие не нужно, функция предусмотрена только для тестов, которым нужно проверить установку Done.
 
 <a name="BaseEvent.AddonID"></a>
-### func \(BaseEvent\) [AddonID](<https://github.com/adventures-team/go-tp/blob/master/event.go#L210>)
+### func \(BaseEvent\) [AddonID](<https://github.com/adventures-team/go-tp/blob/master/event.go#L222>)
 
 ```go
 func (BaseEvent) AddonID(incompatible)
@@ -215,7 +215,7 @@ func (BaseEvent) AddonID(incompatible)
 AddonID \- не поддерживается. Тип BaseEvent не предназначен для передачи по протоколу
 
 <a name="BaseEvent.Defer"></a>
-### func \(BaseEvent\) [Defer](<https://github.com/adventures-team/go-tp/blob/master/event.go#L168>)
+### func \(BaseEvent\) [Defer](<https://github.com/adventures-team/go-tp/blob/master/event.go#L182>)
 
 ```go
 func (bev BaseEvent) Defer(ctx context.Context, delay time.Duration) error
@@ -228,7 +228,7 @@ Defer устанавливает задержку события.
 Если событие было помечено как выполненное при помощи Done, а потом был вызван Defer, пометка на удаление снимается.
 
 <a name="BaseEvent.Done"></a>
-### func \(BaseEvent\) [Done](<https://github.com/adventures-team/go-tp/blob/master/event.go#L124>)
+### func \(BaseEvent\) [Done](<https://github.com/adventures-team/go-tp/blob/master/event.go#L131>)
 
 ```go
 func (bev BaseEvent) Done()
@@ -239,7 +239,7 @@ Done помечает событие обработанным.
 События удаляются не сразу, а по завершении цикла обработки всех событий, полученных за один запрос из queued. В случае возникновения паник \(в т.ч. необработанных\), удаление все равно должно произойти до выхода из tp.Queue.Work
 
 <a name="BaseEvent.GetEventID"></a>
-### func \(BaseEvent\) [GetEventID](<https://github.com/adventures-team/go-tp/blob/master/event.go#L116>)
+### func \(BaseEvent\) [GetEventID](<https://github.com/adventures-team/go-tp/blob/master/event.go#L123>)
 
 ```go
 func (bev BaseEvent) GetEventID() queuedproto.EventID
@@ -248,7 +248,7 @@ func (bev BaseEvent) GetEventID() queuedproto.EventID
 GetEventID \- возвращает ID события. Код, работающий с конкретным событием \(не через интерфейс\) может обращаться к полу EventID напрямую.
 
 <a name="BaseEvent.HasCustomDefer"></a>
-### func \(BaseEvent\) [HasCustomDefer](<https://github.com/adventures-team/go-tp/blob/master/event.go#L145>)
+### func \(BaseEvent\) [HasCustomDefer](<https://github.com/adventures-team/go-tp/blob/master/event.go#L152>)
 
 ```go
 func (bev BaseEvent) HasCustomDefer() bool
@@ -257,7 +257,7 @@ func (bev BaseEvent) HasCustomDefer() bool
 HasCustomDefer \- установлено ли явно время повторной активации вызовом методов [BaseEvent.Defer](<#BaseEvent.Defer>) или Queue.Replace
 
 <a name="BaseEvent.IsDone"></a>
-### func \(BaseEvent\) [IsDone](<https://github.com/adventures-team/go-tp/blob/master/event.go#L136>)
+### func \(BaseEvent\) [IsDone](<https://github.com/adventures-team/go-tp/blob/master/event.go#L143>)
 
 ```go
 func (bev BaseEvent) IsDone() bool
@@ -266,7 +266,7 @@ func (bev BaseEvent) IsDone() bool
 IsDone \- вызывался ли метод Done для события.
 
 <a name="BaseEvent.MarshalAddon"></a>
-### func \(BaseEvent\) [MarshalAddon](<https://github.com/adventures-team/go-tp/blob/master/event.go#L204>)
+### func \(BaseEvent\) [MarshalAddon](<https://github.com/adventures-team/go-tp/blob/master/event.go#L216>)
 
 ```go
 func (BaseEvent) MarshalAddon(incompatible)
@@ -275,7 +275,7 @@ func (BaseEvent) MarshalAddon(incompatible)
 MarshalAddon \- не поддерживается. Тип BaseEvent не предназначен для передачи по протоколу
 
 <a name="BaseEvent.MarshalIProto"></a>
-### func \(BaseEvent\) [MarshalIProto](<https://github.com/adventures-team/go-tp/blob/master/event.go#L198>)
+### func \(BaseEvent\) [MarshalIProto](<https://github.com/adventures-team/go-tp/blob/master/event.go#L210>)
 
 ```go
 func (BaseEvent) MarshalIProto(incompatible)
@@ -284,7 +284,7 @@ func (BaseEvent) MarshalIProto(incompatible)
 MarshalIProto \- не поддерживается. Тип BaseEvent не предназначен для передачи по протоколу
 
 <a name="BaseEvent.MarshalerDisabled"></a>
-### func \(BaseEvent\) [MarshalerDisabled](<https://github.com/adventures-team/go-tp/blob/master/event.go#L212>)
+### func \(BaseEvent\) [MarshalerDisabled](<https://github.com/adventures-team/go-tp/blob/master/event.go#L224>)
 
 ```go
 func (BaseEvent) MarshalerDisabled(incompatible)
@@ -293,7 +293,7 @@ func (BaseEvent) MarshalerDisabled(incompatible)
 
 
 <a name="BaseEvent.Queue"></a>
-### func \(BaseEvent\) [Queue](<https://github.com/adventures-team/go-tp/blob/master/event.go#L181>)
+### func \(BaseEvent\) [Queue](<https://github.com/adventures-team/go-tp/blob/master/event.go#L193>)
 
 ```go
 func (bev BaseEvent) Queue() Queue
@@ -302,7 +302,7 @@ func (bev BaseEvent) Queue() Queue
 Queue возвращает интерфейс API очередей.
 
 <a name="BaseEvent.Shard"></a>
-### func \(BaseEvent\) [Shard](<https://github.com/adventures-team/go-tp/blob/master/event.go#L188>)
+### func \(BaseEvent\) [Shard](<https://github.com/adventures-team/go-tp/blob/master/event.go#L200>)
 
 ```go
 func (bev BaseEvent) Shard(shardNum uint) uint
@@ -311,7 +311,7 @@ func (bev BaseEvent) Shard(shardNum uint) uint
 Shard распределяет события по шардам в зависимости от хеша от ID события. Совместимо с перлом \(алгоритм хеширования \- crc от строкового десятичного представления eventID, распределение по шардам \- остаток от деления\).
 
 <a name="BaseEvent.UnmarshalAddon"></a>
-### func \(BaseEvent\) [UnmarshalAddon](<https://github.com/adventures-team/go-tp/blob/master/event.go#L207>)
+### func \(BaseEvent\) [UnmarshalAddon](<https://github.com/adventures-team/go-tp/blob/master/event.go#L219>)
 
 ```go
 func (BaseEvent) UnmarshalAddon(incompatible)
@@ -320,7 +320,7 @@ func (BaseEvent) UnmarshalAddon(incompatible)
 UnmarshalAddon \- не поддерживается. Тип BaseEvent не предназначен для передачи по протоколу
 
 <a name="BaseEvent.UnmarshalIProto"></a>
-### func \(BaseEvent\) [UnmarshalIProto](<https://github.com/adventures-team/go-tp/blob/master/event.go#L201>)
+### func \(BaseEvent\) [UnmarshalIProto](<https://github.com/adventures-team/go-tp/blob/master/event.go#L213>)
 
 ```go
 func (BaseEvent) UnmarshalIProto(incompatible)
@@ -329,7 +329,7 @@ func (BaseEvent) UnmarshalIProto(incompatible)
 UnmarshalIProto \- не поддерживается. Тип BaseEvent не предназначен для передачи по протоколу
 
 <a name="Builder"></a>
-## type [Builder](<https://github.com/adventures-team/go-tp/blob/master/queue.go#L132-L134>)
+## type [Builder](<https://github.com/adventures-team/go-tp/blob/master/queue.go#L133-L135>)
 
 Builder \- при поддержке этого интерфейса типом события, метод Build вызывается при добавлении события в очередь. Можно использовать для автозаполнения часто используемых полей \(время создания, etc\). Аналог в перле \- builder/default \(для отдельных полей\)
 
@@ -340,7 +340,7 @@ type Builder interface {
 ```
 
 <a name="DisableMarshaler"></a>
-## type [DisableMarshaler](<https://github.com/adventures-team/go-tp/blob/master/queue.go#L156>)
+## type [DisableMarshaler](<https://github.com/adventures-team/go-tp/blob/master/queue.go#L157>)
 
 DisableMarshaler \- встраивание этого типа в структуру отключает сериализацию средствами iproto
 
@@ -349,7 +349,7 @@ type DisableMarshaler struct{}
 ```
 
 <a name="DisableMarshaler.MarshalIProto"></a>
-### func \(DisableMarshaler\) [MarshalIProto](<https://github.com/adventures-team/go-tp/blob/master/queue.go#L558>)
+### func \(DisableMarshaler\) [MarshalIProto](<https://github.com/adventures-team/go-tp/blob/master/queue.go#L561>)
 
 ```go
 func (DisableMarshaler) MarshalIProto(buf []byte) ([]byte, error)
@@ -358,7 +358,7 @@ func (DisableMarshaler) MarshalIProto(buf []byte) ([]byte, error)
 MarshalIProto \- не делает ничего
 
 <a name="DisableMarshaler.MarshalerDisabled"></a>
-### func \(DisableMarshaler\) [MarshalerDisabled](<https://github.com/adventures-team/go-tp/blob/master/queue.go#L567>)
+### func \(DisableMarshaler\) [MarshalerDisabled](<https://github.com/adventures-team/go-tp/blob/master/queue.go#L570>)
 
 ```go
 func (DisableMarshaler) MarshalerDisabled()
@@ -367,7 +367,7 @@ func (DisableMarshaler) MarshalerDisabled()
 
 
 <a name="DisableMarshaler.UnmarshalIProto"></a>
-### func \(DisableMarshaler\) [UnmarshalIProto](<https://github.com/adventures-team/go-tp/blob/master/queue.go#L563>)
+### func \(DisableMarshaler\) [UnmarshalIProto](<https://github.com/adventures-team/go-tp/blob/master/queue.go#L566>)
 
 ```go
 func (DisableMarshaler) UnmarshalIProto(buf []byte) ([]byte, error)
@@ -444,7 +444,7 @@ type Event interface {
 ```
 
 <a name="EventIDBuilder"></a>
-## type [EventIDBuilder](<https://github.com/adventures-team/go-tp/blob/master/queue.go#L138-L140>)
+## type [EventIDBuilder](<https://github.com/adventures-team/go-tp/blob/master/queue.go#L139-L141>)
 
 EventIDBuilder \- события, поддерживающие этот интерфейс, могут генерить ID события сами \(аналог в перле \- generate\_id\). По дефолту, ID событий генерит queued. Поля, автозаполненные при помощи Build\(\), можно использовать в методе BuildEventID\(\)
 
@@ -455,7 +455,7 @@ type EventIDBuilder interface {
 ```
 
 <a name="EventWithCreationTime"></a>
-## type [EventWithCreationTime](<https://github.com/adventures-team/go-tp/blob/master/middleware.go#L24-L27>)
+## type [EventWithCreationTime](<https://github.com/adventures-team/go-tp/blob/master/middleware.go#L25-L28>)
 
 EventWithCreationTime \- событие, встраивающее \[addons.CreationTime\].
 
@@ -469,7 +469,7 @@ type EventWithCreationTime interface {
 ```
 
 <a name="Handler"></a>
-## type [Handler](<https://github.com/adventures-team/go-tp/blob/master/middleware.go#L17>)
+## type [Handler](<https://github.com/adventures-team/go-tp/blob/master/middleware.go#L18>)
 
 
 
@@ -478,7 +478,7 @@ type Handler[EvType Event, EvSlice ~[]EvType] func(context.Context, EvSlice) err
 ```
 
 <a name="WithMaxAge"></a>
-### func [WithMaxAge](<https://github.com/adventures-team/go-tp/blob/master/middleware.go#L40>)
+### func [WithMaxAge](<https://github.com/adventures-team/go-tp/blob/master/middleware.go#L41>)
 
 ```go
 func WithMaxAge[EvType EventWithCreationTime, EvSlice ~[]EvType](handler Handler[EvType, EvSlice]) Handler[EvType, EvSlice]
@@ -499,7 +499,7 @@ tp.Register(q, tp.WithMaxAge(func (ctx context.Context, events []MyEvent) error 
 ```
 
 <a name="WithRetry"></a>
-### func [WithRetry](<https://github.com/adventures-team/go-tp/blob/master/middleware.go#L156>)
+### func [WithRetry](<https://github.com/adventures-team/go-tp/blob/master/middleware.go#L164>)
 
 ```go
 func WithRetry[EvType RetryableEvent, EvSlice ~[]EvType](handler Handler[EvType, EvSlice], opts ...RetryOption) Handler[EvType, EvSlice]
@@ -515,11 +515,13 @@ WithRetry \- ограничивает количество попыток обр
 Настройки в onlineconf \(задаются для очереди или глобально\):
 
 ```
-retry_limit - максимальное количество попыток, после которого событие удаляется. Формат - int
-retry_type  - тип задержки - const или constant - постоянная, lin или linear - линейная, exp или exponential - экспоненциальная
-retry_delay - постоянная часть задержки (для всех типов). Формат - [time.ParseDuration]
-retry_coeff - коэффициент (для линейной или экспоненциальной задержки). Формат - [time.ParseDuration]
-retry_exp   - экспонента. Формат - float. Значение по умолчанию - 2.
+retry_limit  - максимальное количество попыток, после которого событие удаляется. Формат - int
+retry_type   - тип задержки - const или constant - постоянная, lin или linear - линейная, exp или exponential - экспоненциальная
+retry_delay  - постоянная часть задержки (для всех типов). Формат - [time.ParseDuration]
+retry_coeff  - коэффициент (для линейной или экспоненциальной задержки). Формат - [time.ParseDuration]
+retry_exp    - экспонента. Формат - float. Значение по умолчанию - 2.
+retry_jitter - максимум случайной добавки к задержке (может быть больше самой задержки).
+               Формат - [time.ParseDuration], 0 - без добавки. Значение по умолчанию - 20% от задержки первого повтора.
 
 Задержка вычисляется по формуле:
   constant:   retry_delay
@@ -527,7 +529,7 @@ retry_exp   - экспонента. Формат - float. Значение по 
   exponential: retry_delay + retry_coeff * retry_exp ^ retryCount
 ```
 
-где Count \- номер текущей попытки \(начиная с 0\)
+где Count \- номер текущей попытки \(начиная с 0\), плюс случайная добавка в \[0, retry\_jitter\): события, упавшие одной пачкой \(например, при недоступности внешнего сервиса\), возвращаются в обработку не одной волной. Значение retry\_jitter по умолчанию \- \[queueconfig.DefaultRetryJitterRate\] от задержки первого повтора: retry\_delay для constant и linear, retry\_delay \+ retry\_coeff для exponential. Задержка передаётся в queued в целых секундах \(округляется до ближайшей\), поэтому при коротких задержках добавка по умолчанию события почти не разносит \- для них retry\_jitter стоит задать явно.
 
 Пример:
 
@@ -562,16 +564,18 @@ tp.Register(q, tp.WithRetry(func (ctx context.Context, events []MyEvent) error {
 ```
 
 <a name="WithRetry2"></a>
-### func [WithRetry2](<https://github.com/adventures-team/go-tp/blob/master/middleware.go#L376>)
+### func [WithRetry2](<https://github.com/adventures-team/go-tp/blob/master/middleware.go#L434>)
 
 ```go
 func WithRetry2[EvType RetryableEvent2, EvSlice ~[]EvType](handler Handler[EvType, EvSlice], opts ...Retry2Option) Handler[EvType, EvSlice]
 ```
 
+WithRetry2 \- аналог [WithRetry](<#WithRetry>) для событий с двумя независимыми счётчиками повторов \([RetryableEvent2](<#RetryableEvent2>): методы Retry1 и Retry2\). Настройки в onlineconf \- как у [WithRetry](<#WithRetry>) \(retry\_type \- общий\), но с именем счётчика: retry1\_limit, retry1\_delay, retry1\_coeff, retry1\_exp, retry1\_jitter и retry2\_\* \(имена "1" и "2" меняются опцией [Retry2CounterNames](<#Retry2CounterNames>)\). Если вызваны оба метода, событие откладывается на большую из двух задержек.
 
+Опции: [OnRetry2](<#OnRetry2>), [OnRetry2Exhausted](<#OnRetry2Exhausted>), [Retry2CounterNames](<#Retry2CounterNames>).
 
 <a name="IgnoreDuplicateItems"></a>
-## type [IgnoreDuplicateItems](<https://github.com/adventures-team/go-tp/blob/master/queue.go#L151-L153>)
+## type [IgnoreDuplicateItems](<https://github.com/adventures-team/go-tp/blob/master/queue.go#L152-L154>)
 
 IgnoreDuplicateItems \- для событий, вернувших true, игнорируются дубли по ID сообщения \(выставляется флаг FlagIgnoreWrongItem\). Следует использовать вместе с EventIDBuilder, если нужна идемпотентность ID. Перловый аналог называется так же.
 
@@ -649,7 +653,7 @@ type InitOptions struct {
 ```
 
 <a name="MarshalerDisabled"></a>
-## type [MarshalerDisabled](<https://github.com/adventures-team/go-tp/blob/master/queue.go#L159-L161>)
+## type [MarshalerDisabled](<https://github.com/adventures-team/go-tp/blob/master/queue.go#L160-L162>)
 
 MarshalerDisabled \- для проверки, отключен ли у типа маршалер средствами DisableMarshaler
 
@@ -660,7 +664,7 @@ type MarshalerDisabled interface {
 ```
 
 <a name="Middleware"></a>
-## type [Middleware](<https://github.com/adventures-team/go-tp/blob/master/middleware.go#L19>)
+## type [Middleware](<https://github.com/adventures-team/go-tp/blob/master/middleware.go#L20>)
 
 
 
@@ -669,7 +673,7 @@ type Middleware[EvType Event, EvSlice ~[]EvType] func(Handler[EvType, EvSlice]) 
 ```
 
 <a name="Queue"></a>
-## type [Queue](<https://github.com/adventures-team/go-tp/blob/master/queue.go#L38-L69>)
+## type [Queue](<https://github.com/adventures-team/go-tp/blob/master/queue.go#L38-L70>)
 
 Queue \- высокоуровневое API очередей.
 
@@ -702,7 +706,8 @@ type Queue interface {
     Publish(ctx context.Context, event Event, opts ...queuedclient.PublishOption) (queuedproto.EventID, error)
 
     // Replace заменяет существующее событие в очереди. ID события должно быть обязательно задано.
-    // Если время срабатывания не установлено через опции, оно не изменяется.
+    // Если время срабатывания не установлено через опции, оно не изменяется. Установленное время
+    // не перебивается дефером по умолчанию в конце обработки пачки (см. [BaseEvent.HasCustomDefer]).
     Replace(ctx context.Context, event Event, opts ...queuedclient.PublishOption) error
 
     MetricsSet() advmetricsset.Set
@@ -760,7 +765,7 @@ func (svc *Service) PostUserDataHandler(...) {
 В случае ошибки инициализации происходит выход с логгированием на уровне FATAL. Предполагается вызов из функции main.
 
 <a name="NewQueue"></a>
-### func [NewQueue](<https://github.com/adventures-team/go-tp/blob/master/queue.go#L193>)
+### func [NewQueue](<https://github.com/adventures-team/go-tp/blob/master/queue.go#L194>)
 
 ```go
 func NewQueue(ctx context.Context, conf *queueconfig.Config, opts ...queuedclient.DialOption) (Queue, error)
@@ -780,7 +785,7 @@ type QueueIDType = uint16
 ```
 
 <a name="QueuedClient"></a>
-## type [QueuedClient](<https://github.com/adventures-team/go-tp/blob/master/queue.go#L73-L127>)
+## type [QueuedClient](<https://github.com/adventures-team/go-tp/blob/master/queue.go#L74-L128>)
 
 QueuedClient \- интерфейс низкоуровневого API очередей \(клиента queued\). Реализован в \[queuedclient.QueuedClient\] \(там же \- более подробное описание методов\).
 
@@ -843,7 +848,7 @@ type QueuedClient interface {
 ```
 
 <a name="Retry2Option"></a>
-## type [Retry2Option](<https://github.com/adventures-team/go-tp/blob/master/middleware.go#L339>)
+## type [Retry2Option](<https://github.com/adventures-team/go-tp/blob/master/middleware.go#L390>)
 
 
 
@@ -852,7 +857,7 @@ type Retry2Option func(*retry2Opt)
 ```
 
 <a name="OnRetry2"></a>
-### func [OnRetry2](<https://github.com/adventures-team/go-tp/blob/master/middleware.go#L342>)
+### func [OnRetry2](<https://github.com/adventures-team/go-tp/blob/master/middleware.go#L393>)
 
 ```go
 func OnRetry2[T RetryableEvent2](f func(T)) Retry2Option
@@ -861,7 +866,7 @@ func OnRetry2[T RetryableEvent2](f func(T)) Retry2Option
 OnRetry2 аналог OnRetry для WithRetry2
 
 <a name="OnRetry2Exhausted"></a>
-### func [OnRetry2Exhausted](<https://github.com/adventures-team/go-tp/blob/master/middleware.go#L352>)
+### func [OnRetry2Exhausted](<https://github.com/adventures-team/go-tp/blob/master/middleware.go#L403>)
 
 ```go
 func OnRetry2Exhausted[T RetryableEvent2](f func(T, string)) Retry2Option
@@ -870,7 +875,7 @@ func OnRetry2Exhausted[T RetryableEvent2](f func(T, string)) Retry2Option
 OnRetry2Exhausted аналог OnRetryExhausted для WithRetry2. В обработчик так же передаётся имя счётчика — cnt
 
 <a name="Retry2CounterNames"></a>
-### func [Retry2CounterNames](<https://github.com/adventures-team/go-tp/blob/master/middleware.go#L362>)
+### func [Retry2CounterNames](<https://github.com/adventures-team/go-tp/blob/master/middleware.go#L413>)
 
 ```go
 func Retry2CounterNames(retry1, retry2 string) Retry2Option
@@ -879,7 +884,7 @@ func Retry2CounterNames(retry1, retry2 string) Retry2Option
 Retry2CounterNames позволяет задать альтернативные имена для настроек счётчиков в онлайнконфе. По умолчанию, "1" и "2".
 
 <a name="RetryOption"></a>
-## type [RetryOption](<https://github.com/adventures-team/go-tp/blob/master/middleware.go#L79>)
+## type [RetryOption](<https://github.com/adventures-team/go-tp/blob/master/middleware.go#L80>)
 
 RetryOption \- [OnRetry](<#OnRetry>), [OnRetryExhausted](<#OnRetryExhausted>)
 
@@ -888,7 +893,7 @@ type RetryOption func(*retryOpt)
 ```
 
 <a name="OnRetry"></a>
-### func [OnRetry](<https://github.com/adventures-team/go-tp/blob/master/middleware.go#L88>)
+### func [OnRetry](<https://github.com/adventures-team/go-tp/blob/master/middleware.go#L89>)
 
 ```go
 func OnRetry[T RetryableEvent](f func(T)) RetryOption
@@ -897,7 +902,7 @@ func OnRetry[T RetryableEvent](f func(T)) RetryOption
 OnRetry определяет пользовательский обработчик, который будет вызван при ретрае. Используется для реализации кастомной обработки события при ретрае, будь то логгирование, отправка метрики и т.п.
 
 <a name="OnRetryExhausted"></a>
-### func [OnRetryExhausted](<https://github.com/adventures-team/go-tp/blob/master/middleware.go#L98>)
+### func [OnRetryExhausted](<https://github.com/adventures-team/go-tp/blob/master/middleware.go#L99>)
 
 ```go
 func OnRetryExhausted[T RetryableEvent](f func(T)) RetryOption
@@ -906,7 +911,7 @@ func OnRetryExhausted[T RetryableEvent](f func(T)) RetryOption
 OnRetryExhausted определяет пользовательский обработчик, который будет вызван при исчерпании лимита ретраев. Используется для реализации кастомной обработки события при ретрае, будь то логгирование, отправка метрики и т.п.
 
 <a name="RetryableEvent"></a>
-## type [RetryableEvent](<https://github.com/adventures-team/go-tp/blob/master/middleware.go#L70-L76>)
+## type [RetryableEvent](<https://github.com/adventures-team/go-tp/blob/master/middleware.go#L71-L77>)
 
 RetryableEvent \- событие, встраивающее \[addons.Retryable\]. Поддерживает middleware [WithRetry](<#WithRetry>).
 
@@ -921,7 +926,7 @@ type RetryableEvent interface {
 ```
 
 <a name="RetryableEvent2"></a>
-## type [RetryableEvent2](<https://github.com/adventures-team/go-tp/blob/master/middleware.go#L327-L337>)
+## type [RetryableEvent2](<https://github.com/adventures-team/go-tp/blob/master/middleware.go#L378-L388>)
 
 RetryableEvent2 \- событие, встраивающее \[addons.Retryable2\]. Поддерживает middleware [WithRetry2](<#WithRetry2>).
 
@@ -1046,7 +1051,7 @@ func (s *Stat) Processed() uint32
 
 
 <a name="Unpacker"></a>
-## type [Unpacker](<https://github.com/adventures-team/go-tp/blob/master/queue.go#L144-L146>)
+## type [Unpacker](<https://github.com/adventures-team/go-tp/blob/master/queue.go#L145-L147>)
 
 Unpacker \- если у события объявлен метод Unpack, он вызывается при поступлении события после его распаковки. Можно использовать для извлечения полей, запакованных в EventID.
 
@@ -1332,6 +1337,7 @@ update_batch_size              UpdateBatchSize strconv.ParseInt
   - [func \(c \*Config\) RetryCoeff\(queueID uint16, retrySuffix string\) \(time.Duration, error\)](<#Config.RetryCoeff>)
   - [func \(c \*Config\) RetryDelay\(queueID uint16, retrySuffix string\) \(time.Duration, error\)](<#Config.RetryDelay>)
   - [func \(c \*Config\) RetryExp\(queueID uint16, retrySuffix string\) \(float64, error\)](<#Config.RetryExp>)
+  - [func \(c \*Config\) RetryJitter\(queueID uint16, retrySuffix string, firstDelay time.Duration\) \(time.Duration, error\)](<#Config.RetryJitter>)
   - [func \(c \*Config\) RetryLimit\(queueID uint16, retrySuffix string\) \(uint32, error\)](<#Config.RetryLimit>)
   - [func \(c \*Config\) RetryType\(queueID uint16\) \(int, error\)](<#Config.RetryType>)
   - [func \(c \*Config\) SlotsCount\(ctx context.Context\) \(int, error\)](<#Config.SlotsCount>)
@@ -1357,6 +1363,7 @@ const (
     DefaultInitialDelay    = time.Duration(0)   // default for initial_delay
     DefaultFetchBatchSize  = 10                 // default for fetch_batch_size
     DefaultUpdateBatchSize = 1000               // default for update_batch_size
+    DefaultRetryJitterRate = 0.2                // default for retry_jitter: share of the first retry delay
 )
 ```
 
@@ -1389,6 +1396,7 @@ var (
     ErrOOMSoftDownscaleRate = errors.New("oom_soft_downscale_rate should be >= 0")
     ErrWorkersCount         = errors.New("workers count should be >=0")
     ErrSlotsCount           = errors.New("slots count should be >=0")
+    ErrNegative             = errors.New("should be >= 0")
 )
 ```
 
@@ -1408,7 +1416,7 @@ func ParseQueueIDs(str string) ([]uint16, error)
 ParseQueueIDs разбирает список ID очередей в формате параметра queue\_ids: ID через запятую \(пробелы вокруг запятых допустимы, см. [CSVRegex](<#CSVRegex>)\), пустые элементы пропускаются. Пустая строка \- пустой список, не ошибка. Ошибка разбора элемента возвращается как [ConfError](<#ConfError>) с Path "queue\_ids" и ошибочным элементом в Value.
 
 <a name="ConfError"></a>
-## type [ConfError](<https://github.com/adventures-team/go-tp/blob/master/queueconfig/error.go#L24-L30>)
+## type [ConfError](<https://github.com/adventures-team/go-tp/blob/master/queueconfig/error.go#L25-L31>)
 
 ConfError \- тип для ошибок, который можно как вернуть юзеру \- так и эффективно записать в лог. Преобразование в строку делается, только если это потребовано явно \(вызовом метода Error\), а не по факту возврата ошибки \(как это обычно принято\).
 
@@ -1425,7 +1433,7 @@ type ConfError struct {
 ```
 
 <a name="ConfError.Error"></a>
-### func \(\*ConfError\) [Error](<https://github.com/adventures-team/go-tp/blob/master/queueconfig/error.go#L57>)
+### func \(\*ConfError\) [Error](<https://github.com/adventures-team/go-tp/blob/master/queueconfig/error.go#L58>)
 
 ```go
 func (ce *ConfError) Error() string
@@ -1434,7 +1442,7 @@ func (ce *ConfError) Error() string
 Error преобразует ошибку в строку. Value пишется, если ошибка \- не ErrNotFound, даже если значение пустое \(чтобы сообщить о том, что пустое значение для данного параметра не является валидным\).
 
 <a name="ConfError.LogValue"></a>
-### func \(\*ConfError\) [LogValue](<https://github.com/adventures-team/go-tp/blob/master/queueconfig/error.go#L79>)
+### func \(\*ConfError\) [LogValue](<https://github.com/adventures-team/go-tp/blob/master/queueconfig/error.go#L80>)
 
 ```go
 func (ce *ConfError) LogValue() slog.Value
@@ -1452,7 +1460,7 @@ default:   если есть значение по умолчанию
 ```
 
 <a name="ConfError.Unwrap"></a>
-### func \(\*ConfError\) [Unwrap](<https://github.com/adventures-team/go-tp/blob/master/queueconfig/error.go#L51>)
+### func \(\*ConfError\) [Unwrap](<https://github.com/adventures-team/go-tp/blob/master/queueconfig/error.go#L52>)
 
 ```go
 func (ce *ConfError) Unwrap() error
@@ -1491,16 +1499,16 @@ func (c *Config) ClearErrCache()
 ClearErrCache очищает кеш ошибочных путей. Вызывать при перезагрузке конфига.
 
 <a name="Config.DeferTime"></a>
-### func \(\*Config\) [DeferTime](<https://github.com/adventures-team/go-tp/blob/master/queueconfig/settings.go#L204>)
+### func \(\*Config\) [DeferTime](<https://github.com/adventures-team/go-tp/blob/master/queueconfig/settings.go#L205>)
 
 ```go
 func (c *Config) DeferTime(ctx context.Context, queueID uint16) time.Duration
 ```
 
-DeferTime получает defer\_time для указанной очереди. Dалидное значение возвращается всегда \(default: DefaultDeferTime\), ошибку надо просто напечатать в лог. К времени добавляется рандомное значение, максимум defer\_time\_jitter \(default: DefaultDeferTimeJitter\)
+DeferTime получает defer\_time для указанной очереди. Dалидное значение возвращается всегда \(default: DefaultDeferTime\), ошибку надо просто напечатать в лог. К времени добавляется рандомное значение, максимум defer\_time\_jitter \(default: DefaultDeferTimeJitter\); 0 \- без добавки, отрицательное значение \- ошибка \(используется default\).
 
 <a name="Config.FetchBatchSize"></a>
-### func \(\*Config\) [FetchBatchSize](<https://github.com/adventures-team/go-tp/blob/master/queueconfig/settings.go#L233>)
+### func \(\*Config\) [FetchBatchSize](<https://github.com/adventures-team/go-tp/blob/master/queueconfig/settings.go#L238>)
 
 ```go
 func (c *Config) FetchBatchSize(ctx context.Context, queueID uint16) int
@@ -1518,7 +1526,7 @@ func (c *Config) GetDuration(ctx context.Context, confPath string, dfl time.Dura
 GetDuration получает длительность по указанному глобальному \(не per\-instance\) пути. Если путь не найден \- возвращается дефолт. В случае ошибки парзинга \- в лог пишется об этом, и возвращается дефолт.
 
 <a name="Config.InitialDelay"></a>
-### func \(\*Config\) [InitialDelay](<https://github.com/adventures-team/go-tp/blob/master/queueconfig/settings.go#L221>)
+### func \(\*Config\) [InitialDelay](<https://github.com/adventures-team/go-tp/blob/master/queueconfig/settings.go#L226>)
 
 ```go
 func (c *Config) InitialDelay(ctx context.Context, queueID uint16) time.Duration
@@ -1536,7 +1544,7 @@ func (c *Config) LogLevel(ctx context.Context) slog.Level
 LogLevel получает log\_level. По умолчанию: DefaultLogLevel.
 
 <a name="Config.MaxAge"></a>
-### func \(\*Config\) [MaxAge](<https://github.com/adventures-team/go-tp/blob/master/queueconfig/settings.go#L257>)
+### func \(\*Config\) [MaxAge](<https://github.com/adventures-team/go-tp/blob/master/queueconfig/settings.go#L262>)
 
 ```go
 func (c *Config) MaxAge(queueID uint16) (uint32, error)
@@ -1590,7 +1598,7 @@ func (c *Config) QueueIDs() ([]uint16, error)
 QueueIDs получает queue\_ids, который задаётся в виде разделённых через запятую интов \(см. [ParseQueueIDs](<#ParseQueueIDs>)\). Если задан пустой список \(пустая строка\), ошибкой это не считается \(требуется холостой запуск, либо остановка всех запущенных очередей\)
 
 <a name="Config.RetryCoeff"></a>
-### func \(\*Config\) [RetryCoeff](<https://github.com/adventures-team/go-tp/blob/master/queueconfig/settings.go#L319>)
+### func \(\*Config\) [RetryCoeff](<https://github.com/adventures-team/go-tp/blob/master/queueconfig/settings.go#L324>)
 
 ```go
 func (c *Config) RetryCoeff(queueID uint16, retrySuffix string) (time.Duration, error)
@@ -1599,7 +1607,7 @@ func (c *Config) RetryCoeff(queueID uint16, retrySuffix string) (time.Duration, 
 RetryCoeff возвращает коэффициент retry\_coeff для \[tp.WithRetry\] и \[tp.WithRetry2\] в режимах RetryLinear и RetryExponential
 
 <a name="Config.RetryDelay"></a>
-### func \(\*Config\) [RetryDelay](<https://github.com/adventures-team/go-tp/blob/master/queueconfig/settings.go#L314>)
+### func \(\*Config\) [RetryDelay](<https://github.com/adventures-team/go-tp/blob/master/queueconfig/settings.go#L319>)
 
 ```go
 func (c *Config) RetryDelay(queueID uint16, retrySuffix string) (time.Duration, error)
@@ -1608,7 +1616,7 @@ func (c *Config) RetryDelay(queueID uint16, retrySuffix string) (time.Duration, 
 RetryDelay возвращает задержку retry\_delay для \[tp.WithRetry\] и \[tp.WithRetry2\]
 
 <a name="Config.RetryExp"></a>
-### func \(\*Config\) [RetryExp](<https://github.com/adventures-team/go-tp/blob/master/queueconfig/settings.go#L325>)
+### func \(\*Config\) [RetryExp](<https://github.com/adventures-team/go-tp/blob/master/queueconfig/settings.go#L330>)
 
 ```go
 func (c *Config) RetryExp(queueID uint16, retrySuffix string) (float64, error)
@@ -1616,8 +1624,17 @@ func (c *Config) RetryExp(queueID uint16, retrySuffix string) (float64, error)
 
 RetryExp возвращает экспоненту retry\_exp для \[tp.WithRetry\] и \[tp.WithRetry2\] в режиме RetryExponential. По умолчанию, возвращается значение 2.
 
+<a name="Config.RetryJitter"></a>
+### func \(\*Config\) [RetryJitter](<https://github.com/adventures-team/go-tp/blob/master/queueconfig/settings.go#L345>)
+
+```go
+func (c *Config) RetryJitter(queueID uint16, retrySuffix string, firstDelay time.Duration) (time.Duration, error)
+```
+
+RetryJitter возвращает retry\_jitter для \[tp.WithRetry\] и \[tp.WithRetry2\] \- максимум случайной добавки к задержке повтора: к каждой задержке добавляется значение, равномерно распределённое в \[0, retry\_jitter\), чтобы события, упавшие одной пачкой, не возвращались в обработку одной волной. 0 \- без добавки. По умолчанию \- доля [DefaultRetryJitterRate](<#DefaultLogLevel>) от задержки первого повтора firstDelay.
+
 <a name="Config.RetryLimit"></a>
-### func \(\*Config\) [RetryLimit](<https://github.com/adventures-team/go-tp/blob/master/queueconfig/settings.go#L308>)
+### func \(\*Config\) [RetryLimit](<https://github.com/adventures-team/go-tp/blob/master/queueconfig/settings.go#L313>)
 
 ```go
 func (c *Config) RetryLimit(queueID uint16, retrySuffix string) (uint32, error)
@@ -1626,7 +1643,7 @@ func (c *Config) RetryLimit(queueID uint16, retrySuffix string) (uint32, error)
 RetryLimit возвращает лимит повторных попыток retry\_limit для \[tp.WithRetry\] и \[tp.WithRetry2\]
 
 <a name="Config.RetryType"></a>
-### func \(\*Config\) [RetryType](<https://github.com/adventures-team/go-tp/blob/master/queueconfig/settings.go#L285>)
+### func \(\*Config\) [RetryType](<https://github.com/adventures-team/go-tp/blob/master/queueconfig/settings.go#L290>)
 
 ```go
 func (c *Config) RetryType(queueID uint16) (int, error)
@@ -1653,7 +1670,7 @@ func (c *Config) Subscribe() (chan struct{}, error)
 Subscribe подписывается на изменения внутри поддерева /tp/go
 
 <a name="Config.UpdateBatchSize"></a>
-### func \(\*Config\) [UpdateBatchSize](<https://github.com/adventures-team/go-tp/blob/master/queueconfig/settings.go#L245>)
+### func \(\*Config\) [UpdateBatchSize](<https://github.com/adventures-team/go-tp/blob/master/queueconfig/settings.go#L250>)
 
 ```go
 func (c *Config) UpdateBatchSize(ctx context.Context, queueID uint16) int

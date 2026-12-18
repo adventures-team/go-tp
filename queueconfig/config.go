@@ -298,6 +298,21 @@ func (c *Config) getDurationPerQueue(queueID uint16, confPath string) (time.Dura
 	return d, nil
 }
 
+// getNonNegativeDurationPerQueue - getDurationPerQueue для длительностей, которые не могут быть
+// отрицательными: отрицательное значение - ошибка [ErrNegative].
+func (c *Config) getNonNegativeDurationPerQueue(queueID uint16, confPath string) (time.Duration, error) {
+	d, err := c.getDurationPerQueue(queueID, confPath)
+	if err == nil && d < 0 {
+		return 0, &ConfError{
+			Path:  confPath,
+			Value: d.String(),
+			Err:   ErrNegative,
+		}
+	}
+
+	return d, err
+}
+
 func (c *Config) getFloatPerInstance(confPath string) (float64, error) {
 	s, err := c.getStringPerInstance(confPath)
 	if err != nil {
